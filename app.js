@@ -40,9 +40,9 @@
 
 (() => {
 window.LearningAppShared?.registerUpdate({id:'claro-2-release-2026-11',app:'claro',action:'claro-2-release',title:'Claro 2.0 is here',copy:'A refreshed Claro experience with class spaces, flexible study modes, improved settings, module requests, and a clearer home.',createdAt:1794270000000});
-window.LearningAppShared?.registerUpdate({id:'claro-test2-review-2026-09',app:'claro',title:'New: Test 2 Review',copy:'A new study set for past tense forms, time words, irregular verbs, and Rogelio scenes.',tourSteps:[{title:'Find Test 2 Review',copy:'Open Spanish 2 Honors Modules and choose Test 2 Review.',target:'test2'},{title:'Choose a focused set',copy:'Practice regular preterite and imperfect forms, irregular preterites, and past-time vocabulary.',target:'modules'},{title:'Reason through each scene',copy:'Work through two or three Rogelio boxes at a time and use the explanation to compare the choices.',target:'practice'}]});
-  window.LearningAppShared?.registerUpdate({id:'claro-guadalupe-test3-2026-10',app:'claro',title:'New: Guadalupe & Test 3 Practice',copy:'Study the Guadalupe cuento, its vocabulary, and irregular preterite verbs.',tourSteps:[{title:'Choose a Guadalupe module',copy:'Open Spanish 2 Honors Modules for vocabulary, easier or harder story questions, or Test 3 Review.',target:'modules'},{title:'Practice the story',copy:'Answer Spanish multiple-choice questions about Juan Diego and the Virgen de Guadalupe.',target:'practice'},{title:'Review Test 3 topics',copy:'Mix story comprehension, vocabulary, Group 1 and Group 2 preterite forms, and tense meanings.',target:'practice'}]});
-window.LearningAppShared?.registerUpdate({id:'claro-test4-review-groups-2026-10',app:'claro',title:'Updated: Test 4 Review',copy:'Focused practice with Group 1 and Group 2 irregular verbs, conjugations, and meaning changes.',tourSteps:[{title:'Open Test 4 Review',copy:'Find it in Spanish 2 Honors Modules.',target:'modules'},{title:'Choose a mode',copy:'Easy uses multiple choice; Hard uses typing.',target:'practice'},{title:'Practice the two verb groups',copy:'Conjugate the irregular verbs, use them in context, and compare their meanings.',target:'practice'}]});
+window.LearningAppShared?.registerUpdate({id:'claro-test2-review-2026-09',app:'claro',classId:'spanish2',title:'New: Test 2 Review',copy:'A new study set for past tense forms, time words, irregular verbs, and Rogelio scenes.',tourSteps:[{title:'Find Test 2 Review',copy:'Open Spanish 2 Honors Modules and choose Test 2 Review.',target:'test2'},{title:'Choose a focused set',copy:'Practice regular preterite and imperfect forms, irregular preterites, and past-time vocabulary.',target:'modules'},{title:'Reason through each scene',copy:'Work through two or three Rogelio boxes at a time and use the explanation to compare the choices.',target:'practice'}]});
+  window.LearningAppShared?.registerUpdate({id:'claro-guadalupe-test3-2026-10',app:'claro',classId:'spanish2',title:'New: Guadalupe & Test 3 Practice',copy:'Study the Guadalupe cuento, its vocabulary, and irregular preterite verbs.',tourSteps:[{title:'Choose a Guadalupe module',copy:'Open Spanish 2 Honors Modules for vocabulary, easier or harder story questions, or Test 3 Review.',target:'modules'},{title:'Practice the story',copy:'Answer Spanish multiple-choice questions about Juan Diego and the Virgen de Guadalupe.',target:'practice'},{title:'Review Test 3 topics',copy:'Mix story comprehension, vocabulary, Group 1 and Group 2 preterite forms, and tense meanings.',target:'practice'}]});
+window.LearningAppShared?.registerUpdate({id:'claro-test4-review-groups-2026-10',app:'claro',classId:'spanish2',title:'Updated: Test 4 Review',copy:'Focused practice with Group 1 and Group 2 irregular verbs, conjugations, and meaning changes.',tourSteps:[{title:'Open Test 4 Review',copy:'Find it in Spanish 2 Honors Modules.',target:'modules'},{title:'Choose a mode',copy:'Easy uses multiple choice; Hard uses typing.',target:'practice'},{title:'Practice the two verb groups',copy:'Conjugate the irregular verbs, use them in context, and compare their meanings.',target:'practice'}]});
   'use strict';
 
   const STORAGE_KEY = 'spanish_app_v2_state';
@@ -5449,11 +5449,14 @@ mean/nice
       }
       const spanish2 = this.currentClass === 'spanish2';
       const spanish1a = this.currentClass === 'spanish1a';
+      const currentClassLabel = spanish2 ? 'Spanish 2 Honors' : spanish1a ? 'Spanish 1A' : 'Spanish 1B';
       const summerModules = MODULES.filter(m => m.level === 2);
       const enabledSummerModules = summerModules.filter(m => this.state?.settings?.modulesEnabled?.[m.key]);
-      this.$.headerLevel.textContent = spanish2 ? 'Spanish 2 Honors' : spanish1a ? 'Spanish 1A' : 'Spanish 1B';
+      this.$.headerLevel.textContent = currentClassLabel;
+      document.getElementById('appSwitcherButton')?.setAttribute('aria-label', `Claro. Current class: ${currentClassLabel}`);
       const classSwitcherLabel = document.getElementById('classSwitcherLabel');
-      if (classSwitcherLabel) classSwitcherLabel.textContent = spanish2 ? 'Spanish 2 Honors' : spanish1a ? 'Spanish 1A' : 'Spanish 1B';
+      if (classSwitcherLabel) classSwitcherLabel.textContent = currentClassLabel;
+      document.getElementById('classSwitcherButton')?.setAttribute('aria-label', `Choose class. Current class: ${currentClassLabel}`);
       document.querySelectorAll('#classSwitcherMenu [data-class]').forEach((option) => { const current = option.dataset.class === this.currentClass; option.classList.toggle('is-current', current); option.setAttribute('aria-current', current ? 'page' : 'false'); });
       this.$.spanish1Tab.classList.toggle('is-active', !spanish2);
       this.$.spanish2Tab.classList.toggle('is-active', spanish2);
@@ -7229,6 +7232,47 @@ mean/nice
   }
 
   // Expose for debugging
+  // Shared answer banks keep choices relevant when legacy vocabulary is studied in a new mode.
+  App.studyAnswerBanks = { days: DAYS_POOL, months: MONTHS_POOL, seasons: SEASONS_POOL, colors: COLORS_POOL };
+  // Legacy lessons already contain reusable prompts, answers, aliases and stable IDs.
+  // Sample their own generator to build same-lesson choices for the Claro study modes.
+  App.getStudyAnswerCandidates = function(moduleKey, excludedAnswer, limit = 30) {
+    const remote = this.remoteModuleItems?.[moduleKey];
+    const answers = new Map();
+    const add = value => {
+      const answer = String(value ?? '').trim();
+      if (!answer || answer === String(excludedAnswer ?? '').trim()) return;
+      const key = answer.toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+      if (key) answers.set(key, answer);
+    };
+    (remote || []).forEach(item => { add(item.answer); (item.acceptedAnswers || item.accepted_answers || []).forEach(add); });
+    if (!remote?.length) {
+      const generator = modules[moduleKey]?.generateQuestion;
+      if (generator) {
+        const originalQuestion = this.currentQuestion;
+        const originalLevel = this.currentLevel;
+        const originalSolo = this.soloMode;
+        const originalRecent = Object.fromEntries(Object.entries(this.recentByModule || {}).map(([key, value]) => [key, Array.isArray(value) ? value.slice() : value]));
+        for (let i = 0; i < limit; i++) {
+          let question;
+          try { question = generator(this); } catch (_) { question = null; }
+          if (!question) continue;
+          add(question.expectedDisplay ?? question.answer ?? question.sp);
+          if (question.acceptable instanceof Set) question.acceptable.forEach(add);
+          else if (Array.isArray(question.acceptable)) question.acceptable.forEach(add);
+          (question.acceptedAnswers || question.accepted_answers || []).forEach(add);
+          (question.options || []).forEach(add);
+        }
+        this.currentQuestion = originalQuestion;
+        this.currentLevel = originalLevel;
+        this.soloMode = originalSolo;
+        this.recentByModule = this.recentByModule || {};
+        for (const key of Object.keys(this.recentByModule)) if (!(key in originalRecent)) delete this.recentByModule[key];
+        Object.entries(originalRecent).forEach(([key, value]) => { this.recentByModule[key] = value; });
+      }
+    }
+    return [...answers.values()];
+  };
   window.SpanishPracticeApp = App;
   window.runAutomatedChecks = () => App.runAutomatedChecks({ startup: false });
 
@@ -7258,7 +7302,9 @@ mean/nice
     const classLabel = document.getElementById('classSwitcherLabel');
     const syncClassSwitcher = () => {
       const spanish2 = App.currentClass === 'spanish2';
-      if (classLabel) classLabel.textContent = spanish2 ? 'Spanish 2 Honors' : App.currentClass === 'spanish1a' ? 'Spanish 1A' : 'Spanish 1B';
+      const currentClassLabel = spanish2 ? 'Spanish 2 Honors' : App.currentClass === 'spanish1a' ? 'Spanish 1A' : 'Spanish 1B';
+      if (classLabel) classLabel.textContent = currentClassLabel;
+      classButton.setAttribute('aria-label', `Choose class. Current class: ${currentClassLabel}`);
       classMenu?.querySelectorAll('[data-class]').forEach((option) => { const current = option.dataset.class === App.currentClass; option.classList.toggle('is-current', current); option.setAttribute('aria-current', current ? 'page' : 'false'); });
     };
     if (classSwitcher && classButton && classMenu) {

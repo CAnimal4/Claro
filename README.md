@@ -4,7 +4,7 @@ Claro is a browser based Spanish learning app deployed through Vercel. Students 
 
 ## Student experience
 
-Students stay anonymous. Practice progress, class selection, study preferences, notifications, and notification history are stored on the current browser/device. Modules and Settings are separate. Students can choose a study activity (standard, flashcards, Type It, multiple choice, or Mix), choose Standard/Easy/Hard difficulty, customize Home density and accent color, choose whether progress/history appear, replay the tour, and request modules for the selected class. First name and email are optional on module requests. A selected email receives a private status link only when an email sender is configured.
+Students stay anonymous. Practice progress, class selection, study preferences, notifications, and notification history are stored on the current browser/device. Modules and Settings are separate. Students can choose a study activity (standard, flashcards, Type It, multiple choice, or Mix), choose Standard/Easy/Hard difficulty, customize Home density and accent color, choose whether progress/history appear, replay the tour, and request modules for the selected class. First name is optional on module requests. Request receipts are anonymous and stored in this browser, so status changes appear in the student notification center without email or student accounts.
 
 ## Teacher and admin dashboards
 
@@ -19,13 +19,13 @@ Create a Supabase project, run [`api/schema.sql`](api/schema.sql) in its SQL edi
 - `SUPABASE_SECRET_KEY` (preferred; legacy `SUPABASE_SERVICE_ROLE_KEY` is also accepted; server only, never expose in client configuration)
 - `CLARO_BOOTSTRAP_ADMIN_EMAIL` (the first authenticated user with this email becomes the initial admin)
 
-For teacher invitations, configure Supabase Auth SMTP with a verified sender (Resend can provide this SMTP connection). For request receipts and teacher alerts, add `RESEND_API_KEY`, `CLARO_FROM_EMAIL`, and `CLARO_PUBLIC_URL` to Vercel. Without these provider settings, the local student app and dashboard screens can still be reviewed, but accounts, requests, and email workflows cannot run end to end.
+Requests, approval updates, publishing notices, and teacher announcements are delivered in-app through persistent notification records. Claro does not send request or dashboard email alerts. Supabase Auth still handles account invitations and sign-in recovery; its default sender is limited, so production teacher onboarding may need a verified sending domain later.
 
-After creating the first Supabase Auth user with the bootstrap email, sign in at `/admin`; the server creates the initial admin profile only if there is no admin yet. The admin dashboard can then invite teachers and assign their classes. Keep service-role and Resend secrets in Vercel environment settings only.
+After creating the first Supabase Auth user with the bootstrap email, sign in at `/admin`; the server creates the initial admin profile only if there is no admin yet. The admin dashboard can then invite teachers and assign their classes. Keep the Supabase secret key in Vercel environment settings only.
 
 ## Extensible module content
 
-`api/claro/modules.js` accepts module definitions with a stable module slug and stable item IDs. Each item includes `prompt`, `answer`, optional `acceptedAnswers`, `choices`, `correctIndex`, `hint`, `explanation`, and optional `difficulty` (`easy`, `standard`, or `hard`). `api/schema.sql` stores the content as versioned JSON. The student runtime adapts published items to the shared flashcard, typing, multiple choice, and mixed activities. The admin module API creates drafts; admin publishing makes them available to the assigned class.
+The admin Module Builder creates module definitions with a stable module slug and stable item IDs; advanced JSON entry remains available. Each item includes `prompt`, `answer`, optional `acceptedAnswers`, `choices`, `correctIndex`, `hint`, `explanation`, and optional `difficulty` (`easy`, `standard`, or `hard`). `api/schema.sql` stores the content as versioned JSON. The student runtime adapts published items to the shared flashcard, typing, multiple choice, and mixed activities. The admin module API creates drafts; admin publishing makes them available to the assigned class.
 
 ## Tally Feedback
 
@@ -33,4 +33,4 @@ The in-app Feedback button opens the existing Tally form at `https://tally.so/r/
 
 ## Local review
 
-From this directory, run `python3 -m http.server 8765` and open `http://127.0.0.1:8765/`. Static practice can be reviewed without provider credentials. The Vercel routes and server APIs require a configured deployment for end-to-end account/request/email behavior.
+From this directory, run `python3 -m http.server 8765` and open `http://127.0.0.1:8765/`. Static practice can be reviewed without provider credentials. For isolated approval and publishing checks, run `node --test tests/claro-workflows.test.js`. The Vercel routes and server APIs require the configured deployment for authenticated end-to-end checks.
