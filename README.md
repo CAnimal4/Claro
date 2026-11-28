@@ -15,8 +15,8 @@ The path routes `/teacher` and `/admin` serve their static dashboards. Teachers 
 Create a Supabase project, run [`api/schema.sql`](api/schema.sql) in its SQL editor, and add these Vercel environment variables:
 
 - `SUPABASE_URL`
-- `SUPABASE_ANON_KEY`
-- `SUPABASE_SERVICE_ROLE_KEY` (server side only; never expose it in frontend configuration)
+- `SUPABASE_PUBLISHABLE_KEY` (preferred; legacy `SUPABASE_ANON_KEY` is also accepted)
+- `SUPABASE_SECRET_KEY` (preferred; legacy `SUPABASE_SERVICE_ROLE_KEY` is also accepted; server only, never expose in client configuration)
 - `CLARO_BOOTSTRAP_ADMIN_EMAIL` (the first authenticated user with this email becomes the initial admin)
 
 For teacher invitations, configure Supabase Auth SMTP with a verified sender (Resend can provide this SMTP connection). For request receipts and teacher alerts, add `RESEND_API_KEY`, `CLARO_FROM_EMAIL`, and `CLARO_PUBLIC_URL` to Vercel. Without these provider settings, the local student app and dashboard screens can still be reviewed, but accounts, requests, and email workflows cannot run end to end.

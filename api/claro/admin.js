@@ -17,7 +17,9 @@ module.exports = async function handler(req, res) {
       const displayName = String(data.displayName || '').trim().slice(0,100);
       const classes = [...new Set((data.classes || []).filter(x => CLASSES.includes(x)))];
       if (!email.includes('@') || !displayName || !classes.length) return json(res, 400, { error: 'Enter a name, valid email, and at least one class.' });
-      const invited = await fetch(`${c.url}/auth/v1/invite`, { method: 'POST', headers: { apikey: c.service, Authorization: `Bearer ${c.service}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ email, data: { display_name: displayName } }) });
+      const inviteHeaders = { apikey: c.service, 'Content-Type': 'application/json' };
+      if (!c.modernSecret) inviteHeaders.Authorization = `Bearer ${c.service}`;
+      const invited = await fetch(`${c.url}/auth/v1/invite`, { method: 'POST', headers: inviteHeaders, body: JSON.stringify({ email, data: { display_name: displayName } }) });
       const invitedText = await invited.text();
       if (!invited.ok) return json(res, invited.status, { error: 'Could not invite this teacher. Check for an existing account and Supabase email configuration.' });
       const authUser = JSON.parse(invitedText);

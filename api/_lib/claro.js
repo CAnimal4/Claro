@@ -9,13 +9,18 @@ function json(res, status, body) {
 }
 
 function config() {
-  if (!process.env.SUPABASE_URL || !process.env.SUPABASE_ANON_KEY || !process.env.SUPABASE_SERVICE_ROLE_KEY) throw new Error('Supabase is not configured.');
-  return { url: process.env.SUPABASE_URL.replace(/\/$/, ''), anon: process.env.SUPABASE_ANON_KEY, service: process.env.SUPABASE_SERVICE_ROLE_KEY };
+  const publishable = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY;
+  const secret = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!process.env.SUPABASE_URL || !publishable || !secret) throw new Error('Supabase is not configured.');
+  return { url: process.env.SUPABASE_URL.replace(/\/$/, ''), anon: publishable, service: secret, modernSecret: secret.startsWith('sb_secret_') };
 }
 
 async function db(path, options = {}) {
   const c = config();
-  const response = await fetch(`${c.url}/rest/v1/${path}`, { ...options, headers: { apikey: c.service, Authorization: `Bearer ${c.service}`, 'Content-Type': 'application/json', Prefer: 'return=representation', ...(options.headers || {}) } });
+  const headers = { apikey: c.service, 'Content-Type': 'application/json', Prefer: 'return=representation', ...(options.headers || {}) };
+  // New sb_secret keys are API keys, not JWTs: send them only as `apikey`.
+  if (!c.modernSecret) headers.Authorization = `Bearer ${c.service}`;
+  const response = await fetch(`${c.url}/rest/v1/${path}`, { ...options, headers });
   const text = await response.text();
   if (!response.ok) throw new Error(`Database request failed (${response.status}).`);
   return text ? JSON.parse(text) : [];
