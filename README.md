@@ -19,9 +19,9 @@ Create a Supabase project, run [`api/schema.sql`](api/schema.sql) in its SQL edi
 - `SUPABASE_SECRET_KEY` (preferred; legacy `SUPABASE_SERVICE_ROLE_KEY` is also accepted; server only, never expose in client configuration)
 - `CLARO_BOOTSTRAP_ADMIN_EMAIL` (the first authenticated user with this email becomes the initial admin)
 
-Requests, approval updates, publishing notices, and teacher announcements are delivered in-app through persistent notification records. Claro does not send request or dashboard email alerts. Supabase Auth still handles account invitations and sign-in recovery; its default sender is limited, so production teacher onboarding may need a verified sending domain later.
+Requests, approval updates, publishing notices, and teacher announcements are delivered in-app through persistent notification records. Claro does not send request or dashboard email alerts. Supabase Auth handles account sign-in. Teacher setup links are generated in the admin dashboard and shared privately, so no sender domain is needed for onboarding.
 
-After creating the first Supabase Auth user with the bootstrap email, sign in at `/admin`; the server creates the initial admin profile only if there is no admin yet. The admin dashboard can then invite teachers and assign their classes. Keep the Supabase secret key in Vercel environment settings only.
+After creating the first Supabase Auth user with the bootstrap email, sign in at `/admin`; the server creates the initial admin profile only if there is no admin yet. The admin dashboard can then create teacher setup links and assign their classes. Keep the Supabase secret key in Vercel environment settings only.
 
 ## Extensible module content
 
@@ -29,7 +29,11 @@ The admin Module Builder creates module definitions with a stable module slug an
 
 ## Tally Feedback
 
-The in-app Feedback button opens the existing Tally form at `https://tally.so/r/68grLO` with Feature Request, Module Request, and Report Bug categories. The existing Tally submissions are retained. Module workflow submissions use Claro’s API, not Feedback.
+The in-app Feedback button opens the existing Tally form at `https://tally.so/r/68grLO` with Feature Request, Module Request, and Report Bug categories. The existing Tally submissions are retained. Module workflow submissions use Claro’s API, not Feedback. Request and workflow notices are in-app; no email sender is used for those updates.
+
+## Teacher onboarding
+
+The admin dashboard creates a one-time Supabase Auth setup link for each teacher and assigns their class access. The admin shares that link with the teacher through a private channel. Teachers set their own password from the link, so Claro does not need an SMTP sender for onboarding. The configured Supabase Auth redirect allowlist must include `https://clarospanish.vercel.app/teacher`.
 
 ## Local review
 

@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const requests = require('../api/claro/requests');
 const modules = require('../api/claro/modules');
 const notifications = require('../api/claro/notifications');
+const admin = require('../api/claro/admin');
 
 const ids = { admin: 'admin-id', teacher: 'teacher-id', otherTeacher: 'other-teacher-id' };
 let tables;
@@ -55,6 +56,11 @@ function installFakeSupabase() {
       const token = options.headers?.Authorization?.replace('Bearer ', '');
       const userId = token === 'admin-token' ? ids.admin : token === 'teacher-token' ? ids.teacher : token === 'other-token' ? ids.otherTeacher : null;
       return userId ? response(200, { id: userId, email: `${userId}@example.test` }) : response(401, {});
+    }
+    if (url.pathname === '/auth/v1/admin/generate_link') {
+      const input = JSON.parse(options.body || '{}');
+      const user = { id: `invited-${nextId++}`, email: input.email, user_metadata: input.data || {} };
+      return response(200, { ...user, action_link: `https://supabase.test/verify?token=one-time&redirect_to=${encodeURIComponent(input.redirect_to || '')}` });
     }
     if (!url.pathname.startsWith('/rest/v1/')) throw new Error(`Unexpected external request ${url}`);
     const table = url.pathname.slice('/rest/v1/'.length);
@@ -171,4 +177,13 @@ test('module builder rejects unstable item schemas before saving drafts', async 
   ] }, 'admin-token');
   assert.equal(malformedChoices.status, 400);
   assert.equal(tables.claro_modules.length, 0);
+});
+
+test('admin teacher invite creates a class-scoped account and returns a setup link without sending email', async () => {
+  const result = await call(admin, 'POST', '/api/claro/admin', { action: 'invite', displayName: 'Pilot Teacher', email: 'pilot@example.test', classes: ['spanish1a'] }, 'admin-token');
+  assert.equal(result.status, 201);
+  assert.ok(result.body.actionLink.startsWith('https://supabase.test/verify?'));
+  assert.deepEqual(result.body.teacher.classes, ['spanish1a']);
+  assert.equal(tables.claro_profiles.some(profile => profile.user_id === result.body.teacher.id && profile.role === 'teacher'), true);
+  assert.deepEqual(tables.claro_teacher_classes.filter(row => row.user_id === result.body.teacher.id).map(row => row.class_id), ['spanish1a']);
 });
