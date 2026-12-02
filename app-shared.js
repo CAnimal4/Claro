@@ -118,6 +118,7 @@
   api.installExperiencePrompts = function(){
     if (document.documentElement.dataset.experiencePromptsInstalled) return;
     document.documentElement.dataset.experiencePromptsInstalled = 'true';
+    const appId = document.body.dataset.appId || 'learning-app';
     const appName = document.getElementById('brandName')?.textContent?.trim() || document.title.split('—')[0].trim() || 'this app';
     const cookieName = `learning_prompt_${appName.toLowerCase().replace(/[^a-z0-9]+/g,'_')}${appId==='claro'?'_v2':''}`;
     const hasCookie = (name) => document.cookie.split('; ').some((part) => part.startsWith(`${name}=`));
