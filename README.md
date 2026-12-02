@@ -25,7 +25,9 @@ After creating the first Supabase Auth user with the bootstrap email, sign in at
 
 ## Extensible module content
 
-The admin Module Builder creates module definitions with a stable module slug and stable item IDs; advanced JSON entry remains available. Each item includes `prompt`, `answer`, optional `acceptedAnswers`, `choices`, `correctIndex`, `hint`, `explanation`, and optional `difficulty` (`easy`, `standard`, or `hard`). `api/schema.sql` stores the content as versioned JSON. The student runtime adapts published items to the shared flashcard, typing, multiple choice, and mixed activities. The admin module API creates drafts; admin publishing makes them available to the assigned class.
+Every existing lesson generator now passes through a shared study-content adapter before rendering. This gives generated legacy questions and newly published modules the same stable item ID, prompt, answer, accepted-answer aliases, choices, explanation, hint, and difficulty metadata. Study activities consume that common item: Flashcards, Type It, Multiple Choice, Mix, and Standard mode all reuse the same prompt and grading source. The existing curriculum-specific generators remain responsible for choosing the next lesson item and preserving specialized answer rules.
+
+The admin Module Builder creates module definitions with a stable module slug and stable item IDs; advanced JSON entry remains available. Each authored item uses the same `prompt`, `answer`, optional `acceptedAnswers`, `choices`, `correctIndex`, `hint`, `explanation`, and optional `difficulty` (`easy`, `standard`, or `hard`) shape. `api/schema.sql` stores the content as versioned JSON. The admin module API creates drafts; admin publishing makes them available to the assigned class.
 
 ## Tally Feedback
 

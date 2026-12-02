@@ -5919,15 +5919,59 @@ mean/nice
     },
 
     generateQuestion(moduleKey) {
-      if (moduleKey === 'numbers') return this.generateNumbersQuestion();
-      if (moduleKey === 'vocab') return this.generateVocabQuestion();
-      if (moduleKey === 'commands') return this.generateCommandQuestion();
-      if (moduleKey === 'reflexive') return this.generateReflexiveQuestion();
-      if (moduleKey === 'tenses') return this.generateTensesQuestion();
-      if (modules[moduleKey] && typeof modules[moduleKey].generateQuestion === 'function') {
-        return modules[moduleKey].generateQuestion(this);
-      }
-      return null;
+      let question = null;
+      if (moduleKey === 'numbers') question = this.generateNumbersQuestion();
+      else if (moduleKey === 'vocab') question = this.generateVocabQuestion();
+      else if (moduleKey === 'commands') question = this.generateCommandQuestion();
+      else if (moduleKey === 'reflexive') question = this.generateReflexiveQuestion();
+      else if (moduleKey === 'tenses') question = this.generateTensesQuestion();
+      else if (modules[moduleKey] && typeof modules[moduleKey].generateQuestion === 'function') question = modules[moduleKey].generateQuestion(this);
+      if (!question) return null;
+      return this.toStudyContentItem(moduleKey, question);
+    },
+
+    // Every legacy generator is adapted at this boundary to the same reusable
+    // learning item shape. Activities render this shape; generators can keep
+    // their curriculum-specific selection and grading rules.
+    toStudyContentItem(moduleKey, question) {
+      const q = question;
+      q.module ||= moduleKey;
+      const clean = (value) => String(value ?? '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+      const answer = moduleKey === 'numbers' && Number.isFinite(q.number)
+        ? numberToSpanish(q.number)
+        : q.mode === 'mcq' && Array.isArray(q.options) && Number.isInteger(q.correctIndex)
+          ? q.options[q.correctIndex]
+          : q.expectedDisplay ?? q.answer ?? q.sp ?? '';
+      const rawAccepted = q.acceptable instanceof Set ? [...q.acceptable] : Array.isArray(q.acceptable) ? q.acceptable : [];
+      const acceptedAnswers = [...new Set([answer, ...rawAccepted, ...(q.acceptedAnswers || []), ...(q.accepted_answers || []), ...(q.answerVariants || [])].map(clean).filter(Boolean))];
+      const prompt = String(q.prompt || q.question || q.en || (moduleKey === 'numbers' && Number.isFinite(q.number) ? `Write <strong>${q.number}</strong> in Spanish.` : ''));
+      const idSource = `${moduleKey}|${clean(prompt)}|${clean(answer)}`;
+      let hash = 2166136261;
+      for (let i = 0; i < idSource.length; i++) { hash ^= idSource.charCodeAt(i); hash = Math.imul(hash, 16777619); }
+      const stableId = String(q.id ?? '').trim() || `${moduleKey}:item-${(hash >>> 0).toString(36)}`;
+      q.id = stableId;
+      if (q.expectedDisplay == null) q.expectedDisplay = answer;
+      q.studyItem = {
+        id: stableId,
+        moduleId: moduleKey,
+        prompt,
+        answer: String(answer),
+        acceptedAnswers,
+        choices: Array.isArray(q.options) ? [...q.options] : [],
+        correctIndex: Number.isInteger(q.correctIndex) ? q.correctIndex : null,
+        explanation: String(q.explanation || q.note || ''),
+        hint: String(q.hint || ''),
+        difficulty: ['easy', 'standard', 'hard'].includes(q.difficulty) ? q.difficulty : 'standard',
+        metadata: { sourceMode: q.mode || 'text', requireAccentExact: !!q.requireAccentExact, acceptableTime: q.acceptableTime || null }
+      };
+      this.studyContentCatalog ||= {};
+      this.studyContentCatalog[moduleKey] ||= new Map();
+      this.studyContentCatalog[moduleKey].set(stableId, q.studyItem);
+      return q;
+    },
+
+    getStudyContent(moduleKey) {
+      return [...(this.studyContentCatalog?.[moduleKey]?.values() || [])];
     },
 
     // ----- Numbers -----
@@ -6915,6 +6959,20 @@ mean/nice
       const requiredModules = ['days', 'months', 'seasons', 'time', 'colors', 'mayo_madness_1', 'mayo_madness_2', 'rapid_translations_2', 'rapid_regular_verbs', 'rapid_irregular_verbs', 'mayo_madness_3_rapid_translations', 'prices', 'weather', 'clothing', 'foods', 'present_progressive', 'ser_estar', 'gustar', 'dates', 'test_for_review', 'honors_ordinal_numbers', 'honors_test1_review', 'test2_review', 'guadalupe_vocab', 'guadalupe_story_easy', 'guadalupe_story_hard', 'irregular_preterite_group2', 'test3_review'];
       const hasModules = requiredModules.every((key) => MODULES.some((m) => m.key === key) && modules[key]);
       results.push({ ok: hasModules, label: 'Expanded modules registered (including Mayo Madness parent submodules)' });
+      const adapterState = { hidden: this.state.hiddenItems, recent: this.recentByModule, activeSession: this.activeSession, current: this.currentQuestion };
+      const moduleItemsValid = [];
+      try {
+        this.state.hiddenItems = {}; this.recentByModule = {}; this.activeSession = null;
+        for (const module of MODULES) {
+          const question = this.generateQuestion(module.key);
+          const item = question?.studyItem;
+          const sourceChoiceMatches = question?.mode !== 'mcq' || (Array.isArray(question.options) && Number.isInteger(question.correctIndex) && item?.answer === question.options[question.correctIndex]);
+          moduleItemsValid.push(!!item && item.moduleId === module.key && !!item.id && !!item.prompt && !!item.answer && Array.isArray(item.acceptedAnswers) && Array.isArray(item.choices) && sourceChoiceMatches);
+        }
+      } finally {
+        this.state.hiddenItems = adapterState.hidden; this.recentByModule = adapterState.recent; this.activeSession = adapterState.activeSession; this.currentQuestion = adapterState.current;
+      }
+      results.push({ ok: moduleItemsValid.length === MODULES.length && moduleItemsValid.every(Boolean), label: `All ${MODULES.length} existing modules produce reusable study-content items with stable IDs, prompts, answers, aliases, and choices` });
       results.push({ ok: matchesGenderSlashAnswer('cansado/a','cansado') && matchesGenderSlashAnswer('cansado/a','cansada') && matchesGenderSlashAnswer('rápido/a','rápido') && matchesGenderSlashAnswer('rápido/a','rápida') && !matchesGenderSlashAnswer('rápido/a','rapido') && matchesGenderSlashAnswer('contenta/o','contento'), label: 'Gender slash answers accept either exact accented form only' });
       const test2Sample = modules.test2_review.generateQuestion(this);
       results.push({ ok: !!test2Sample && TEST2_REGULAR.some((item) => item.answer === 'hablé') && TEST2_REGULAR.some((item) => item.answer === 'hablabais') && TEST2_REGULAR.some((item) => item.answer === 'comíamos') && TEST2_IRREGULARS.ser.yo === 'fui' && TEST2_IRREGULARS.hacer.él === 'hizo' && SUMMER_TIME_WORDS_POOL.some((item) => item.id === 'summer-time-1') && TEST2_SCENES.length === 16 && TEST2_SCENE_BATCHES.length === 29 && TEST2_SCENE_BATCHES.every((batch)=>batch.items.length===2||batch.items.length===3), label: 'Test 2 Review combines regular tenses, requested irregulars, time words, and 2–3-box Rogelio scenes' });
@@ -6955,7 +7013,7 @@ mean/nice
       this.state.settings.modulesEnabled.honors_ordinal_numbers = priorOrdinalOn;
       this.state.settings.modulesEnabled.honors_test1_review = priorTestOn;
       this.state.settings.modulesEnabled.test2_review = priorTest2On;
-      results.push({ ok: freeTest1Enabled && freeTest1Limit === 12, label: 'Test 1 Review stays available to free learners with a half-length session' });
+      results.push({ ok: freeTest1Enabled && freeTest1Limit === 24, label: 'Test 1 Review stays available with its full 24-question session pool' });
       results.push({ ok: freeTest2Enabled && fullOrdinalTarget === 14 && freeTestTarget === 24, label: 'Honors modules use their complete session pools' });
       results.push({ ok: MAYO_MADNESS_SUBMODULE_KEYS.length === 6 && MAYO_MADNESS_SUBMODULE_KEYS.every((key) => requiredModules.includes(key)), label: 'Mayo Madness parent tracks all submodules' });
       results.push({ ok: !MODULES.some((m) => m.key === 'ser_estar_gustar'), label: 'Deprecated ser_estar_gustar module removed from registry' });
@@ -7246,6 +7304,7 @@ mean/nice
       if (key) answers.set(key, answer);
     };
     (remote || []).forEach(item => { add(item.answer); (item.acceptedAnswers || item.accepted_answers || []).forEach(add); });
+    (this.getStudyContent?.(moduleKey) || []).forEach(item => { add(item.answer); (item.acceptedAnswers || []).forEach(add); (item.choices || []).forEach(add); });
     if (!remote?.length) {
       const generator = modules[moduleKey]?.generateQuestion;
       if (generator) {
@@ -7255,9 +7314,10 @@ mean/nice
         const originalRecent = Object.fromEntries(Object.entries(this.recentByModule || {}).map(([key, value]) => [key, Array.isArray(value) ? value.slice() : value]));
         for (let i = 0; i < limit; i++) {
           let question;
-          try { question = generator(this); } catch (_) { question = null; }
+          try { question = this.generateQuestion(moduleKey); } catch (_) { question = null; }
           if (!question) continue;
-          add(question.expectedDisplay ?? question.answer ?? question.sp);
+          add(question.studyItem?.answer ?? question.expectedDisplay ?? question.answer ?? question.sp);
+          (question.studyItem?.acceptedAnswers || []).forEach(add);
           if (question.acceptable instanceof Set) question.acceptable.forEach(add);
           else if (Array.isArray(question.acceptable)) question.acceptable.forEach(add);
           (question.acceptedAnswers || question.accepted_answers || []).forEach(add);
