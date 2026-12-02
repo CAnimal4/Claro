@@ -7294,7 +7294,7 @@ mean/nice
   App.studyAnswerBanks = { days: DAYS_POOL, months: MONTHS_POOL, seasons: SEASONS_POOL, colors: COLORS_POOL };
   // Legacy lessons already contain reusable prompts, answers, aliases and stable IDs.
   // Sample their own generator to build same-lesson choices for the Claro study modes.
-  App.getStudyAnswerCandidates = function(moduleKey, excludedAnswer, limit = 30) {
+  App.getStudyAnswerCandidates = function(moduleKey, excludedAnswer, limit = 30, currentQuestion = null) {
     const remote = this.remoteModuleItems?.[moduleKey];
     const answers = new Map();
     const add = value => {
@@ -7305,6 +7305,34 @@ mean/nice
     };
     (remote || []).forEach(item => { add(item.answer); (item.acceptedAnswers || item.accepted_answers || []).forEach(add); });
     (this.getStudyContent?.(moduleKey) || []).forEach(item => { add(item.answer); (item.acceptedAnswers || []).forEach(add); (item.choices || []).forEach(add); });
+    if (moduleKey === 'test_for_review' && currentQuestion) {
+      answers.clear();
+      const prompt = String(currentQuestion.prompt || '').replace(/<[^>]*>/g, ' ').toLocaleLowerCase();
+      if (prompt.includes('what does')) TEST_FOR_REVIEW_MEANINGS.forEach(item => [item.answer, item.wrong, item.wrong2].forEach(add));
+      else if (prompt.includes('conjugate')) [...TEST_FOR_REVIEW_POOLS.irregularPreterite, ...TEST_FOR_REVIEW_POOLS.irregularImperfect].forEach(item => add(item.answer));
+      else if (prompt.includes('complete the sentence')) TEST_FOR_REVIEW_USAGE_ITEMS.forEach(item => [item.answer, ...(item.alts || [])].forEach(add));
+      return [...answers.values()].slice(0, limit);
+    }
+    if (moduleKey === 'test2_review' && currentQuestion) {
+      answers.clear();
+      const prompt = String(currentQuestion.prompt || '').replace(/<[^>]*>/g, ' ').toLocaleLowerCase();
+      if (prompt.includes('time words')) SUMMER_TIME_WORDS_POOL.forEach(item => add(item.sp));
+      else if (prompt.includes('conjugate')) [...TEST2_REGULAR, ...TEST2_IRREGULAR_ITEMS].forEach(item => add(item.answer));
+      return [...answers.values()].slice(0, limit);
+    }
+    if (moduleKey === 'honors_test1_review' && currentQuestion) {
+      answers.clear();
+      const prompt = String(currentQuestion.prompt || '').replace(/<[^>]*>/g, ' ').toLocaleLowerCase();
+      if (prompt.includes('translate into spanish')) HONORS_TIME_WORDS.forEach(item => add(item.sp));
+      else if (prompt.includes('translate to english')) {
+        [...HONORS_PRETERITE_POOL, ...HONORS_IMPERFECT_POOL].forEach(item => honorsEnglishTranslation(item.verb, item.tense, item.person).forEach(add));
+      } else if (prompt.includes('identify the infinitive')) {
+        [...HONORS_PRETERITE_POOL, ...HONORS_IMPERFECT_POOL].forEach(item => add(item.verb));
+      } else if (prompt.includes('conjugate') || prompt.includes('complete the sentence')) {
+        [...HONORS_PRETERITE_POOL, ...HONORS_IMPERFECT_POOL].forEach(item => add(honorsRegularConjugate(item.verb, item.tense, item.person)));
+      }
+      return [...answers.values()].slice(0, limit);
+    }
     if (!remote?.length) {
       const generator = modules[moduleKey]?.generateQuestion;
       if (generator) {
