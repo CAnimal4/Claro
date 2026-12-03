@@ -30,14 +30,19 @@ async function sendClaroEmailInternal(event, classId, subject, body) {
   const target = role;
   const link = 'https://clarospanish.vercel.app/' + target;
   const messages = recipients.map(to => ({ to, subject: safeSubject, body: safeBody, htmlBody: '<div style="font-family:Arial,sans-serif;line-height:1.5"><h2>' + escapeHtml(safeSubject) + '</h2><p>' + escapeHtml(safeBody).replace(/\n/g, '<br>') + '</p><p><a href="' + link + '">Open Claro</a></p></div>' }));
+  let sent = 0;
   try {
-    const response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ secret, messages }), signal: AbortSignal.timeout(8000) });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok || !result.ok) throw new Error(result.error || ('Email sender returned ' + response.status + '.'));
-    return { configured: true, sent: result.sent || 0 };
+    for (let start = 0; start < messages.length; start += 25) {
+      const batch = messages.slice(start, start + 25);
+      const response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ secret, messages: batch }), signal: AbortSignal.timeout(8000) });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.ok) throw new Error(result.error || ('Email sender returned ' + response.status + '.'));
+      sent += result.sent || 0;
+    }
+    return { configured: true, sent };
   } catch (error) {
     console.warn('Claro email alert failed:', error.message);
-    return { configured: true, sent: 0, error: error.message };
+    return { configured: true, sent, error: error.message };
   }
 }
 
