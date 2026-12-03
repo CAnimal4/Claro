@@ -180,10 +180,22 @@ test('module builder rejects unstable item schemas before saving drafts', async 
 });
 
 test('admin teacher invite creates a class-scoped account and returns a setup link without sending email', async () => {
+  process.env.CLARO_PUBLIC_URL = 'http://localhost:3000';
   const result = await call(admin, 'POST', '/api/claro/admin', { action: 'invite', displayName: 'Pilot Teacher', email: 'pilot@example.test', classes: ['spanish1a'] }, 'admin-token');
-  assert.equal(result.status, 201);
-  assert.ok(result.body.actionLink.startsWith('https://supabase.test/verify?'));
+  assert.equal(result.status, 201, JSON.stringify(result));
+  const actionLink = new URL(result.body.actionLink);
+  assert.equal(actionLink.origin, 'https://supabase.test');
+  assert.equal(actionLink.searchParams.get('redirect_to'), 'https://clarospanish.vercel.app/teacher');
   assert.deepEqual(result.body.teacher.classes, ['spanish1a']);
   assert.equal(tables.claro_profiles.some(profile => profile.user_id === result.body.teacher.id && profile.role === 'teacher'), true);
   assert.deepEqual(tables.claro_teacher_classes.filter(row => row.user_id === result.body.teacher.id).map(row => row.class_id), ['spanish1a']);
+});
+
+test('admin can create a fresh setup link for an existing teacher using the production redirect', async () => {
+  process.env.CLARO_PUBLIC_URL = 'http://localhost:3000';
+  const result = await call(admin, 'POST', '/api/claro/admin', { action: 'resend', teacherId: ids.teacher }, 'admin-token');
+  assert.equal(result.status, 201, JSON.stringify(result));
+  assert.equal(result.body.teacher.id, ids.teacher);
+  assert.equal(new URL(result.body.actionLink).searchParams.get('redirect_to'), 'https://clarospanish.vercel.app/teacher');
+  assert.equal(tables.claro_profiles.filter(profile => profile.role === 'teacher').length, 2);
 });
