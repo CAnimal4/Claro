@@ -1,4 +1,5 @@
 const { actor, body, db, json } = require('../_lib/claro');
+const { sendClaroEmail } = require('../_lib/email');
 
 module.exports = async function handler(req, res) {
   try {
@@ -28,6 +29,7 @@ module.exports = async function handler(req, res) {
       const teachers = await db('claro_profiles?role=eq.teacher&select=user_id');
       const rows = teachers.map(t => ({ user_id: t.user_id, kind: 'announcement', title: String(data.title || '').slice(0,160), body: String(data.body || '').slice(0,4000) })).filter(x => x.title && x.body);
       if (rows.length) await db('claro_notifications', { method: 'POST', body: JSON.stringify(rows) });
+      await sendClaroEmail('announcement', null, String(data.title || '').slice(0,160), String(data.body || '').slice(0,4000));
       return json(res, 201, { delivered: rows.length });
     }
     return json(res, 405, { error: 'Method not allowed.' });

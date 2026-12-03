@@ -25,10 +25,11 @@
     try{
       const p=await api('/api/claro/profile');if(p.role!==role)throw new Error('This account does not have access to this dashboard.');
       account=p;assigned=p.classes||[];const loginView=$('loginView'),appView=$('appView'),signOut=$('signOutBtn');if(loginView)loginView.hidden=true;if(appView)appView.hidden=false;if(signOut)signOut.hidden=false;setText('signedInAs',p.email);
-      requests=(await api('/api/claro/requests')).requests||[];await loadNotices();if(role==='teacher'){fillClassFilter();renderModules()}else{await loadTeachers();await loadAdminModules()}
+      requests=(await api('/api/claro/requests')).requests||[];await loadNotices();if(role==='teacher'){fillClassFilter();renderModules();await loadEmailPreferences()}else{await loadTeachers();await loadAdminModules()}
       updateSummary();renderRequests();
     }catch(error){localStorage.removeItem(storageKey);session=null;message($('loginMessage'),error.message,'error')}
   }
+  async function loadEmailPreferences(){const form=$('emailPreferencesForm');if(!form)return;try{const data=await api('/api/claro/preferences');for(const key of ['email_requests','email_announcements','email_status_changes','email_new_modules'])form.elements[key].checked=!!data.preferences?.[key];message($('emailPreferencesStatus'),data.emailConfigured?'Email sender is connected.':'Preferences save now; email delivery starts when Claro’s sender is connected.',data.emailConfigured?'success':'')}catch(error){message($('emailPreferencesStatus'),error.message,'error')}}
   function selectedClass(){return role==='teacher'?($('classFilter').value||assigned[0]):''}
   function scoped(){return role==='teacher'?requests.filter(x=>x.class_id===selectedClass()):requests}
   function fillClassFilter(){
@@ -73,6 +74,7 @@
   function submitRequest(form,type,cls,messageId){const data=new FormData(form);return api('/api/claro/requests',{method:'POST',body:JSON.stringify({classId:cls||data.get('classId'),title:type==='curriculum'?'Bulk curriculum submission':data.get('title'),description:data.get('description'),requestType:type})}).then(()=>{form.reset();message($(messageId),type==='curriculum'?'Curriculum sent to the Claro review queue.':'Request sent to the Claro admin review queue.','success');return refreshRequests()}).catch(e=>message($(messageId),e.message,'error'))}
   $('closeClaroRelease')?.addEventListener('click',()=>$('claroReleaseDialog').close());$('claroReleaseDialog')?.addEventListener('click',e=>{if(e.target.id==='claroReleaseDialog')e.target.close()});
   $('loginForm').addEventListener('submit',async e=>{e.preventDefault();if(!(await loadConfig()))return;try{await login($('loginEmail').value,$('loginPassword').value);await initialize()}catch(error){message($('loginMessage'),error.message,'error')}});
+  $('emailPreferencesForm')?.addEventListener('submit',async e=>{e.preventDefault();const form=e.currentTarget;const values={};for(const key of ['email_requests','email_announcements','email_status_changes','email_new_modules'])values[key]=form.elements[key].checked;try{const data=await api('/api/claro/preferences',{method:'PATCH',body:JSON.stringify(values)});message($('emailPreferencesStatus'),data.emailConfigured?'Email preferences saved.':'Preferences saved. Email delivery activates after sender setup.',data.emailConfigured?'success':'')}catch(error){message($('emailPreferencesStatus'),error.message,'error')}});
   $('signOutBtn').onclick=()=>{localStorage.removeItem(storageKey);location.reload()};
   document.querySelectorAll('.dash-tabs [data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.dash-tabs [data-tab]').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.dash-content').forEach(x=>x.hidden=x.id!==b.dataset.tab+'Tab');if(b.dataset.tab==='requests')renderRequests();if(b.dataset.tab==='teachers')renderTeachers();if(b.dataset.tab==='notifications')renderNotices();if(b.dataset.tab==='modules')loadAdminModules()});
   document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>document.querySelector('[data-tab="'+b.dataset.go+'"]').click());

@@ -1,4 +1,5 @@
 const { CLASSES, actor, body, db, json } = require('../_lib/claro');
+const { sendClaroEmail } = require('../_lib/email');
 module.exports = async function handler(req,res){
  try {
   if(req.method==='GET'){
@@ -18,6 +19,7 @@ module.exports = async function handler(req,res){
    }
    const assignments=await db(`claro_teacher_classes?class_id=eq.${encodeURIComponent(mod.class_id)}&select=user_id`);const ids=assignments.map(x=>x.user_id);
    if(ids.length){await db('claro_notifications',{method:'POST',body:JSON.stringify(ids.map(user_id=>({user_id,class_id:mod.class_id,kind:'module',title:'New class module published',body:mod.title,href:'/teacher?class='+mod.class_id})))});
+    await sendClaroEmail('module', mod.class_id, 'A new Claro module is available', mod.title);
    }
    return json(res,200,{module:mod,requestPublished:!!linkedRequest});
   }

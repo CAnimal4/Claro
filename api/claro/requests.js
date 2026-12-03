@@ -1,5 +1,6 @@
 const { randomBytes, createHash } = require('crypto');
 const { CLASSES, STATUSES, actor, body, db, json } = require('../_lib/claro');
+const { sendClaroEmail } = require('../_lib/email');
 
 module.exports = async function handler(req, res) {
   try {
@@ -20,6 +21,7 @@ module.exports = async function handler(req, res) {
         const adminIds = adminProfiles.map(x => x.user_id);
         const targetIds = [...new Set([...teachersIds, ...adminIds])];
         if (targetIds.length) await db('claro_notifications', { method: 'POST', body: JSON.stringify(targetIds.map(user_id => ({ user_id, class_id: data.classId, kind: 'request', title: source === 'student' ? 'Student module request' : 'Teacher module request', body: `${row.title}${row.student_name ? ` · ${row.student_name}` : ''}`, href: `${source === 'student' ? '/teacher' : '/admin'}?request=${row.id}` }))) });
+        await sendClaroEmail('request', data.classId, source === 'student' ? 'New student module request' : 'New teacher module request', row.title + '\n' + row.description);
       }
       return json(res, 201, { request: { id: row.id, classId: row.class_id, title: row.title, status: row.status, source: row.source, createdAt: row.created_at }, receiptToken });
     }
@@ -44,11 +46,13 @@ module.exports = async function handler(req, res) {
           const updated = await db(`claro_module_requests?id=eq.${encodeURIComponent(row.id)}`, { method: 'PATCH', body: JSON.stringify({ status: 'requested', teacher_declined_at:new Date().toISOString(), updated_at: new Date().toISOString() }) });
           await db('claro_request_events', { method: 'POST', body: JSON.stringify({ request_id: row.id, actor_id: user.id, event_type: 'teacher_declined', status: 'requested', note: String(data.note || '').slice(0,1000) }) });
           const admins=await db('claro_profiles?role=eq.admin&select=user_id');if(admins.length)await db('claro_notifications',{method:'POST',body:JSON.stringify(admins.map(a=>({user_id:a.user_id,class_id:row.class_id,kind:'request',title:'Teacher declined a student request',body:row.title,href:`/admin?request=${row.id}`})))});
+          await sendClaroEmail('admin_status', null, 'A teacher declined a student request', row.title);
           return json(res, 200, { request: updated[0], declined: true });
         }
         const updated = await db(`claro_module_requests?id=eq.${encodeURIComponent(row.id)}`, { method: 'PATCH', body: JSON.stringify({ teacher_approved_at: new Date().toISOString(), updated_at: new Date().toISOString() }) });
         await db('claro_request_events', { method: 'POST', body: JSON.stringify({ request_id: row.id, actor_id: user.id, event_type: 'teacher_approved', status: 'requested' }) });
         const admins=await db('claro_profiles?role=eq.admin&select=user_id'); if(admins.length) await db('claro_notifications',{method:'POST',body:JSON.stringify(admins.map(a=>({user_id:a.user_id,class_id:row.class_id,kind:'request',title:'Teacher approved a student request',body:row.title,href:`/admin?request=${row.id}`})))});
+        await sendClaroEmail('admin_status', null, 'A teacher approved a student request', row.title);
         return json(res, 200, { request: updated[0] });
       }
       if (user.role !== 'admin') return json(res, 403, { error: 'Admin access required.' });
@@ -61,6 +65,7 @@ module.exports = async function handler(req, res) {
       const adminIds=row.source==='student'?(await db('claro_profiles?role=eq.admin&select=user_id')).map(x=>x.user_id):[];
       const recipientIds=[...new Set([...assigned.map(x=>x.user_id),...adminIds])];
       if(recipientIds.length)await db('claro_notifications',{method:'POST',body:JSON.stringify(recipientIds.map(user_id=>({user_id,class_id:row.class_id,kind:'status',title:'Module request updated',body:`${row.title} · ${data.status.replace('_',' ')}`,href:`/${user.role==='teacher'?'teacher':'admin'}?request=${row.id}`})))});
+      await sendClaroEmail('status', row.class_id, 'Claro module request update: ' + data.status.replace('_',' '), row.title);
       return json(res, 200, { request: updated[0] });
     }
     return json(res, 405, { error: 'Method not allowed.' });
