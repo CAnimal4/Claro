@@ -5,15 +5,18 @@ const requests = require('../api/claro/requests');
 const modules = require('../api/claro/modules');
 const notifications = require('../api/claro/notifications');
 const admin = require('../api/claro/admin');
+const preferences = require('../api/claro/preferences');
 
 const ids = { admin: 'admin-id', teacher: 'teacher-id', otherTeacher: 'other-teacher-id' };
 let tables;
 let nextId;
 let oldFetch;
 let oldEnv;
+let outboundEmails;
 
 function resetDatabase() {
   nextId = 1;
+  outboundEmails = [];
   tables = {
     claro_profiles: [
       { user_id: ids.admin, role: 'admin', display_name: 'Admin', email: 'admin@example.test' },
@@ -49,9 +52,16 @@ function installFakeSupabase() {
   process.env.SUPABASE_SECRET_KEY = 'sb_secret_test';
   delete process.env.RESEND_API_KEY;
   delete process.env.CLARO_FROM_EMAIL;
+  delete process.env.CLARO_APPS_SCRIPT_URL;
+  delete process.env.CLARO_APPS_SCRIPT_SECRET;
   resetDatabase();
   global.fetch = async (input, options = {}) => {
     const url = new URL(String(input));
+    if (url.hostname === 'script.google.com') {
+      const payload = JSON.parse(options.body || '{}');
+      outboundEmails.push(payload);
+      return response(200, { ok: true, sent: payload.messages?.length || 0 });
+    }
     if (url.pathname === '/auth/v1/user') {
       const token = options.headers?.Authorization?.replace('Bearer ', '');
       const userId = token === 'admin-token' ? ids.admin : token === 'teacher-token' ? ids.teacher : token === 'other-token' ? ids.otherTeacher : null;
@@ -198,4 +208,16 @@ test('admin can create a fresh setup link for an existing teacher using the prod
   assert.equal(result.body.teacher.id, ids.teacher);
   assert.equal(new URL(result.body.actionLink).searchParams.get('redirect_to'), 'https://clarospanish.vercel.app/teacher');
   assert.equal(tables.claro_profiles.filter(profile => profile.role === 'teacher').length, 2);
+});
+
+test('teacher email test is sent only to the signed-in account email', async () => {
+  process.env.CLARO_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/test/exec';
+  process.env.CLARO_APPS_SCRIPT_SECRET = 'test-secret';
+  const sent = await call(preferences, 'POST', '/api/claro/preferences', { action: 'test_email', email: 'outside@example.test' }, 'teacher-token');
+  assert.equal(sent.status, 200, JSON.stringify(sent));
+  assert.equal(sent.body.email, 'teacher-id@example.test');
+  assert.equal(outboundEmails.length, 1);
+  assert.equal(outboundEmails[0].messages[0].to, 'teacher-id@example.test');
+  const denied = await call(preferences, 'POST', '/api/claro/preferences', { action: 'test_email' });
+  assert.equal(denied.status, 401);
 });

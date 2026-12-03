@@ -19,6 +19,6 @@ In the Claro Vercel project, open **Settings → Environment Variables** and add
 
 Redeploy Claro after saving both values. Keep the secret only in Script Properties and Vercel; never add it to client JavaScript or commit it.
 
-Then sign in to /teacher and open **Settings** to choose email alerts. The dashboard notifications continue to work whether email is configured or not. Send one real request or announcement to confirm delivery after setup.
+Then sign in to /teacher and open **Settings** to choose email alerts. Use **Send test email** to verify delivery to your own signed-in account address. The dashboard notifications continue to work whether email is configured or not.
 
 If Google does not offer **Anyone** in the web app access menu, the account's Workspace administrator has restricted anonymous web apps; use a personal Gmail account for the sender instead.

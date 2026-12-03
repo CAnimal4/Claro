@@ -55,4 +55,28 @@ async function sendClaroEmail(event, classId, subject, body) {
   }
 }
 
-module.exports = { sendClaroEmail };
+async function sendClaroTestEmail(recipient) {
+  const endpoint = process.env.CLARO_APPS_SCRIPT_URL;
+  const secret = process.env.CLARO_APPS_SCRIPT_SECRET;
+  if (!endpoint || !secret) return { configured: false, sent: 0 };
+  const to = String(recipient || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return { configured: true, sent: 0, error: 'No valid account email is available.' };
+  const subject = 'Claro email delivery test';
+  const body = 'This confirms that your Claro account can receive teacher dashboard email alerts.';
+  try {
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ secret, messages: [{ to, subject, body, htmlBody: '<p>' + escapeHtml(body) + '</p><p><a href="https://clarospanish.vercel.app/teacher">Open Claro</a></p>' }] }),
+      signal: AbortSignal.timeout(8000),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result.ok) throw new Error(result.error || ('Email sender returned ' + response.status + '.'));
+    return { configured: true, sent: result.sent || 0 };
+  } catch (error) {
+    console.warn('Claro test email failed:', error.message);
+    return { configured: true, sent: 0, error: error.message };
+  }
+}
+
+module.exports = { sendClaroEmail, sendClaroTestEmail };
