@@ -22,6 +22,7 @@ module.exports = async function handler(req, res) {
         const targetIds = [...new Set([...teachersIds, ...adminIds])];
         if (targetIds.length) await db('claro_notifications', { method: 'POST', body: JSON.stringify(targetIds.map(user_id => ({ user_id, class_id: data.classId, kind: 'request', title: source === 'student' ? 'Student module request' : 'Teacher module request', body: `${row.title}${row.student_name ? ` · ${row.student_name}` : ''}`, href: `${source === 'student' ? '/teacher' : '/admin'}?request=${row.id}` }))) });
         await sendClaroEmail('request', data.classId, source === 'student' ? 'New student module request' : 'New teacher module request', row.title + '\n' + row.description);
+        if (source === 'teacher') await sendClaroEmail('request', null, 'New teacher module request', row.title + '\n' + row.description);
       }
       return json(res, 201, { request: { id: row.id, classId: row.class_id, title: row.title, status: row.status, source: row.source, createdAt: row.created_at }, receiptToken });
     }
