@@ -3,6 +3,23 @@ const { db } = require('./claro');
 const preferenceByEvent = { request: 'email_requests', announcement: 'email_announcements', status: 'email_status_changes', admin_status: 'email_status_changes', module: 'email_new_modules' };
 const escapeHtml = value => String(value || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
+async function readSenderResponse(response) {
+  const contentType = response.headers.get('content-type') || 'unknown content type';
+  const text = await response.text();
+  let result;
+  try {
+    result = JSON.parse(text.replace(/^\uFEFF/, '').replace(/^\)\]\}',?\s*/, ''));
+  } catch (_) {
+    const summary = text.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 220);
+    const detail = summary ? ' Google said: ' + summary : '';
+    throw new Error('Google email sender returned an unreadable response (HTTP ' + response.status + ', ' + contentType + ').' + detail);
+  }
+  if (!response.ok || !result || result.ok !== true) {
+    throw new Error((result && result.error) || ('Google email sender rejected the request (HTTP ' + response.status + ').'));
+  }
+  return result;
+}
+
 async function sendClaroEmailInternal(event, classId, subject, body) {
   const endpoint = process.env.CLARO_APPS_SCRIPT_URL;
   const secret = process.env.CLARO_APPS_SCRIPT_SECRET;
@@ -35,8 +52,7 @@ async function sendClaroEmailInternal(event, classId, subject, body) {
     for (let start = 0; start < messages.length; start += 25) {
       const batch = messages.slice(start, start + 25);
       const response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ secret, messages: batch }), signal: AbortSignal.timeout(8000) });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok || !result.ok) throw new Error(result.error || ('Email sender returned ' + response.status + '.'));
+      const result = await readSenderResponse(response);
       sent += result.sent || 0;
     }
     return { configured: true, sent };
@@ -70,8 +86,7 @@ async function sendClaroTestEmail(recipient) {
       body: JSON.stringify({ secret, messages: [{ to, subject, body, htmlBody: '<p>' + escapeHtml(body) + '</p><p><a href="https://clarospanish.vercel.app/teacher">Open Claro</a></p>' }] }),
       signal: AbortSignal.timeout(8000),
     });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok || !result.ok) throw new Error(result.error || ('Email sender returned ' + response.status + '.'));
+    const result = await readSenderResponse(response);
     return { configured: true, sent: result.sent || 0 };
   } catch (error) {
     console.warn('Claro test email failed:', error.message);

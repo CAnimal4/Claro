@@ -6,6 +6,7 @@ const modules = require('../api/claro/modules');
 const notifications = require('../api/claro/notifications');
 const admin = require('../api/claro/admin');
 const preferences = require('../api/claro/preferences');
+const classAnnouncements = require('../api/claro/class-announcements');
 
 const ids = { admin: 'admin-id', teacher: 'teacher-id', otherTeacher: 'other-teacher-id' };
 let tables;
@@ -27,7 +28,7 @@ function resetDatabase() {
       { user_id: ids.teacher, class_id: 'spanish1a' },
       { user_id: ids.otherTeacher, class_id: 'spanish1b' }
     ],
-    claro_module_requests: [], claro_request_events: [], claro_notifications: [], claro_modules: []
+    claro_module_requests: [], claro_request_events: [], claro_notifications: [], claro_modules: [], claro_class_announcements: []
   };
 }
 function matches(row, params) {
@@ -42,7 +43,7 @@ function matches(row, params) {
 }
 function response(status, value) {
   const body = value === undefined ? '' : JSON.stringify(value);
-  return { ok: status >= 200 && status < 300, status, text: async () => body, json: async () => value };
+  return { ok: status >= 200 && status < 300, status, headers: { get: () => 'application/json' }, text: async () => body, json: async () => value };
 }
 function installFakeSupabase() {
   oldFetch = global.fetch;
@@ -176,6 +177,17 @@ test('teacher notification APIs hide and block updates to notifications outside 
   assert.equal(denied.status, 403);
 });
 
+test('class announcements are public to students by class but teachers can only post to assigned classes', async () => {
+  const denied = await call(classAnnouncements, 'POST', '/api/claro/class-announcements', { classId: 'spanish1b', title: 'Exam update', body: 'Review chapter two.' }, 'teacher-token');
+  assert.equal(denied.status, 403);
+  const posted = await call(classAnnouncements, 'POST', '/api/claro/class-announcements', { classId: 'spanish1a', title: 'Quiz Friday', body: 'Review the classroom vocabulary.' }, 'teacher-token');
+  assert.equal(posted.status, 201);
+  const visible = await call(classAnnouncements, 'GET', '/api/claro/class-announcements?classId=spanish1a');
+  assert.equal(visible.body.announcements[0].title, 'Quiz Friday');
+  const otherClass = await call(classAnnouncements, 'GET', '/api/claro/class-announcements?classId=spanish1b');
+  assert.equal(otherClass.body.announcements.length, 0);
+});
+
 test('module builder rejects unstable item schemas before saving drafts', async () => {
   const duplicateIds = await call(modules, 'POST', '/api/claro/modules', { classId: 'spanish1a', title: 'Duplicates', slug: 'duplicates', items: [
     { id: 'same', prompt: 'Prompt one', answer: 'answer one' },
@@ -220,4 +232,17 @@ test('teacher email test is sent only to the signed-in account email', async () 
   assert.equal(outboundEmails[0].messages[0].to, 'teacher-id@example.test');
   const denied = await call(preferences, 'POST', '/api/claro/preferences', { action: 'test_email' });
   assert.equal(denied.status, 401);
+});
+
+test('teacher email test reports Google HTML failures instead of hiding them behind HTTP 200', async () => {
+  process.env.CLARO_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/test/exec';
+  process.env.CLARO_APPS_SCRIPT_SECRET = 'test-secret';
+  const restFetch = global.fetch;
+  global.fetch = async (url, options) => String(url).includes('script.google.com')
+    ? { ok: true, status: 200, headers: { get: () => 'text/html; charset=utf-8' }, text: async () => '<html><body>Script function not found: doPost</body></html>' }
+    : restFetch(url, options);
+  const result = await call(preferences, 'POST', '/api/claro/preferences', { action: 'test_email' }, 'teacher-token');
+  assert.equal(result.status, 502);
+  assert.match(result.body.error, /HTTP 200, text\/html/);
+  assert.match(result.body.error, /Script function not found: doPost/);
 });

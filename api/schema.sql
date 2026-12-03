@@ -95,3 +95,16 @@ create index if not exists claro_notifications_class_idx on public.claro_notific
 create index if not exists claro_request_events_actor_idx on public.claro_request_events(actor_id);
 create index if not exists claro_request_events_request_idx on public.claro_request_events(request_id);
 create index if not exists claro_teacher_classes_class_idx on public.claro_teacher_classes(class_id);
+
+create table if not exists public.claro_class_announcements (
+  id uuid primary key default gen_random_uuid(),
+  class_id text not null references public.claro_classes(id),
+  author_id uuid not null references public.claro_profiles(user_id) on delete cascade,
+  title text not null check (char_length(title) between 3 and 120),
+  body text not null check (char_length(body) between 3 and 1200),
+  created_at timestamptz not null default now()
+);
+create index if not exists claro_class_announcements_feed on public.claro_class_announcements(class_id,created_at desc);
+alter table public.claro_class_announcements enable row level security;
+revoke all on public.claro_class_announcements from anon, authenticated;
+grant select, insert, update, delete on public.claro_class_announcements to service_role;
