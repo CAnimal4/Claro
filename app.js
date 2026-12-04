@@ -1954,6 +1954,36 @@ mean/nice
     });
   }
 
+  function lenientSpellingMatch(userAnswer, acceptedAnswers) {
+    const user = normalizeLoose(userAnswer).split(' ').filter(Boolean);
+    if (!user.length) return false;
+    const distance = (left, right) => {
+      if (Math.abs(left.length - right.length) > 2) return 3;
+      let previous = Array.from({ length: right.length + 1 }, (_, i) => i);
+      for (let i = 1; i <= left.length; i++) {
+        const current = [i];
+        for (let j = 1; j <= right.length; j++) current[j] = Math.min(current[j - 1] + 1, previous[j] + 1, previous[j - 1] + (left[i - 1] === right[j - 1] ? 0 : 1));
+        previous = current;
+      }
+      return previous[right.length];
+    };
+    return acceptedAnswers.some(answer => {
+      const target = normalizeLoose(answer).split(' ').filter(Boolean);
+      if (user.length !== target.length) return false;
+      let misspelledWords = 0;
+      for (let i = 0; i < user.length; i++) {
+        if (user[i] === target[i]) continue;
+        const longer = user[i].length > target[i].length ? user[i] : target[i];
+        const shorter = user[i].length > target[i].length ? target[i] : user[i];
+        if (longer === `${shorter}s` || longer === `${shorter}es`) return false;
+        const longest = Math.max(user[i].length, target[i].length);
+        const allowedErrors = longest >= 8 ? 2 : longest >= 4 ? 1 : 0;
+        if (!allowedErrors || distance(user[i], target[i]) > allowedErrors || ++misspelledWords > 1) return false;
+      }
+      return true;
+    });
+  }
+
   function matchesGenderSlashAnswer(expected, response) {
     const match = String(expected || '').trim().match(/^(.*?)([oa])\/([oa])([.!?]*)$/i);
     if (!match) return null;
@@ -6878,7 +6908,10 @@ mean/nice
           const parsed = normalizeTimeToCanonical(user);
           correct = !!parsed && q.acceptableTime.has(parsed);
         } else {
-          correct = !!(q.acceptable && q.acceptable.has(userNorm)) || (q.module === 'el_sol_y_la_luna_quiz' && q.id?.startsWith('sol-luna-vocab-') && lenientSolLunaVocabMatch(user, [...(q.acceptable || [])]));
+          const acceptedAnswers = [...(q.acceptable || [])];
+          correct = acceptedAnswers.some(answer => normalizeLoose(answer) === userNorm)
+            || lenientSpellingMatch(user, acceptedAnswers)
+            || (q.module === 'el_sol_y_la_luna_quiz' && q.id?.startsWith('sol-luna-vocab-') && lenientSolLunaVocabMatch(user, acceptedAnswers));
         }
 
         const validAnswer = correct && q.acceptable && q.acceptable.has(userNorm);
@@ -7311,6 +7344,7 @@ mean/nice
       }
       results.push({ ok: moduleItemsValid.length === MODULES.length && moduleItemsValid.every(Boolean), label: `All ${MODULES.length} existing modules produce reusable study-content items with stable IDs, prompts, answers, aliases, and choices` });
       results.push({ ok: matchesGenderSlashAnswer('cansado/a','cansado') && matchesGenderSlashAnswer('cansado/a','cansada') && matchesGenderSlashAnswer('rápido/a','rápido') && matchesGenderSlashAnswer('rápido/a','rápida') && !matchesGenderSlashAnswer('rápido/a','rapido') && matchesGenderSlashAnswer('contenta/o','contento'), label: 'Gender slash answers accept either exact accented form only' });
+      results.push({ ok: lenientSpellingMatch('plta', ['la plata']) === false && lenientSpellingMatch('plta', ['plata']) && lenientSpellingMatch('conoser', ['conocer']) && !lenientSpellingMatch('perro', ['gato']) && !lenientSpellingMatch('la casas', ['la casa']), label: 'Typed answers tolerate a small spelling typo without accepting a different word or word form' });
       const test2Sample = modules.test2_review.generateQuestion(this);
       results.push({ ok: !!test2Sample && TEST2_REGULAR.some((item) => item.answer === 'hablé') && TEST2_REGULAR.some((item) => item.answer === 'hablabais') && TEST2_REGULAR.some((item) => item.answer === 'comíamos') && TEST2_IRREGULARS.ser.yo === 'fui' && TEST2_IRREGULARS.hacer.él === 'hizo' && SUMMER_TIME_WORDS_POOL.some((item) => item.id === 'summer-time-1') && TEST2_SCENES.length === 16 && TEST2_SCENE_BATCHES.length === 29 && TEST2_SCENE_BATCHES.every((batch)=>batch.items.length===2||batch.items.length===3), label: 'Test 2 Review combines regular tenses, requested irregulars, time words, and 2–3-box Rogelio scenes' });
       results.push({ ok: GUADALUPE_VOCAB_POOL.length === 53 && new Set(GUADALUPE_VOCAB_POOL.map((item) => item.id)).size === 53 && GUADALUPE_VOCAB_POOL.every(item => GUADALUPE_SPANISH_DEFINITIONS[item.sp]), label: 'Guadalupe Vocab has 53 distinct stable cards with Spanish definitions' });
