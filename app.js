@@ -2625,7 +2625,7 @@ mean/nice
       hiddenQuestions: {},
       itemScores: {},
       answerHistory: {},
-      moduleChoices: { practiceMix: 50, showKeyHintStrip: false, newModulesAnswerMode: 'spelling' },
+      moduleChoices: { practiceMix: 50, showKeyHintStrip: false, newModulesAnswerMode: 'spelling', elSolYLunaContentMode: 'mixed' },
       vocabChecksum: '',
       userStats: {},
       profileId: '',
@@ -2719,6 +2719,7 @@ mean/nice
       if (raw.moduleChoices.newModulesAnswerMode === 'spelling' || raw.moduleChoices.newModulesAnswerMode === 'mixed') {
         out.moduleChoices.newModulesAnswerMode = raw.moduleChoices.newModulesAnswerMode;
       }
+      if (['mixed', 'vocabulary', 'comprehension'].includes(raw.moduleChoices.elSolYLunaContentMode)) out.moduleChoices.elSolYLunaContentMode = raw.moduleChoices.elSolYLunaContentMode;
     }
 
     // Checksum + stats (optional)
@@ -3010,9 +3011,13 @@ mean/nice
     return { id: `sol-luna-vocab-${String(index + 1).padStart(2, '0')}`, prompt: `¿Qué significa <strong>${term}</strong>?`, answer, acceptedAnswers, distractors: [wrong[offset], wrong[(offset + 1) % wrong.length], wrong[(offset + 2) % wrong.length]], category: 'vocabulary' };
   });
   const EL_SOL_Y_LA_LUNA_POOL = [...EL_SOL_Y_LA_LUNA_COMPREHENSION, ...EL_SOL_Y_LA_LUNA_VOCAB];
+  function getElSolYLunaPool(mode = 'mixed') {
+    return mode === 'vocabulary' ? EL_SOL_Y_LA_LUNA_VOCAB : mode === 'comprehension' ? EL_SOL_Y_LA_LUNA_COMPREHENSION : EL_SOL_Y_LA_LUNA_POOL;
+  }
 
   function generateElSolYLunaQuestion(app) {
-    return generateGuadalupeComprehension(app, 'el_sol_y_la_luna_quiz', EL_SOL_Y_LA_LUNA_POOL);
+    const mode = app.state.moduleChoices?.elSolYLunaContentMode || 'mixed';
+    return generateGuadalupeComprehension(app, 'el_sol_y_la_luna_quiz', getElSolYLunaPool(mode));
   }
 
   // Guadalupe story vocabulary. Every row is intentionally its own card,
@@ -4114,7 +4119,7 @@ mean/nice
       this.testForReviewMode = this.state.settings.testForReviewMode || 'easy';
       this.state.hiddenItems = this.state.hiddenItems || this.state.hiddenQuestions || {};
       this.state.hiddenQuestions = this.state.hiddenItems;
-      this.state.moduleChoices = this.state.moduleChoices || { practiceMix: 50, showKeyHintStrip: false, newModulesAnswerMode: 'spelling' };
+      this.state.moduleChoices = this.state.moduleChoices || { practiceMix: 50, showKeyHintStrip: false, newModulesAnswerMode: 'spelling', elSolYLunaContentMode: 'mixed' };
       this.state.itemScores = this.state.itemScores || {};
       this.state.answerHistory = this.state.answerHistory || {};
       Object.defineProperty(this.state.itemScores, '__practiceApp', { value: this, enumerable: false, configurable: true });
@@ -4373,6 +4378,7 @@ mean/nice
         toggle_test2_review: $('toggle_test2_review'),
         toggle_guadalupe_vocab: $('toggle_guadalupe_vocab'),
         toggle_el_sol_y_la_luna_quiz: $('toggle_el_sol_y_la_luna_quiz'),
+        elSolYLunaContentMode: $('elSolYLunaContentMode'),
         toggle_guadalupe_story_easy: $('toggle_guadalupe_story_easy'),
         toggle_guadalupe_story_hard: $('toggle_guadalupe_story_hard'),
         toggle_irregular_preterite_group2: $('toggle_irregular_preterite_group2'),
@@ -4660,6 +4666,12 @@ mean/nice
         this.saveSoon();
         if (this.currentQuestion?.module === 'test_for_review') this.nextQuestion({ keepFeedback: false });
       });
+      this.$.elSolYLunaContentMode?.addEventListener('change', () => {
+        this.state.moduleChoices.elSolYLunaContentMode = ['vocabulary', 'comprehension'].includes(this.$.elSolYLunaContentMode.value) ? this.$.elSolYLunaContentMode.value : 'mixed';
+        this.saveSoon();
+        this.updateHomeSummary();
+        if (this.currentQuestion?.module === 'el_sol_y_la_luna_quiz') this.nextQuestion({ keepFeedback: false });
+      });
 
       // Tense checkboxes
       const tenseToggle = (tenseKey) => {
@@ -4888,6 +4900,7 @@ mean/nice
         el.checked = !!this.state.settings.modulesEnabled[m.key];
       }
       if (this.$.testForReviewMode) this.$.testForReviewMode.value = this.testForReviewMode || 'easy';
+      if (this.$.elSolYLunaContentMode) this.$.elSolYLunaContentMode.value = this.state.moduleChoices.elSolYLunaContentMode || 'mixed';
       if (this.$.toggle_mayo_madness) this.$.toggle_mayo_madness.checked = !!this.state.settings.mayoMadnessEnabled;
 
       // Tense toggles
@@ -5436,8 +5449,9 @@ mean/nice
       }
 
       if (moduleKey === 'el_sol_y_la_luna_quiz') {
-        const hiddenCount = EL_SOL_Y_LA_LUNA_POOL.filter(item => hidden[item.id]).length;
-        return { total: EL_SOL_Y_LA_LUNA_POOL.length, available: Math.max(0, EL_SOL_Y_LA_LUNA_POOL.length - hiddenCount) };
+        const pool = getElSolYLunaPool(this.state.moduleChoices.elSolYLunaContentMode || 'mixed');
+        const hiddenCount = pool.filter(item => hidden[item.id]).length;
+        return { total: pool.length, available: Math.max(0, pool.length - hiddenCount) };
       }
 
       const extraPools = {
@@ -6932,7 +6946,7 @@ mean/nice
         this.state.hiddenItems = this.state.hiddenItems || {};
         this.state.hiddenQuestions = this.state.hiddenItems;
         this.state.itemScores = this.state.itemScores || {};
-      this.state.moduleChoices = this.state.moduleChoices || { practiceMix: 50, showKeyHintStrip: false, newModulesAnswerMode: 'spelling' };
+      this.state.moduleChoices = this.state.moduleChoices || { practiceMix: 50, showKeyHintStrip: false, newModulesAnswerMode: 'spelling', elSolYLunaContentMode: 'mixed' };
         this.showBanner('Imported user data.');
         this.nextQuestion({ keepFeedback: false });
       });
@@ -7059,7 +7073,7 @@ mean/nice
       const solLunaSample = modules.el_sol_y_la_luna_quiz.generateQuestion(this);
       const solLunaSilver = EL_SOL_Y_LA_LUNA_VOCAB.find((item) => item.answer === 'silver');
       const solLunaLoQue = EL_SOL_Y_LA_LUNA_VOCAB.find((item) => item.prompt.includes('lo que'));
-      results.push({ ok: EL_SOL_Y_LA_LUNA_COMPREHENSION.length === 20 && EL_SOL_Y_LA_LUNA_VOCAB.length === 40 && EL_SOL_Y_LA_LUNA_POOL.length === 60 && new Set(EL_SOL_Y_LA_LUNA_POOL.map((item) => item.id)).size === 60 && EL_SOL_Y_LA_LUNA_POOL.every((item) => item.prompt && item.answer && item.distractors.length === 3 && new Set([item.answer,...item.distractors]).size === 4) && EL_SOL_Y_LA_LUNA_COMPREHENSION[3].acceptedAnswers.includes('Nano.') && EL_SOL_Y_LA_LUNA_COMPREHENSION[4].acceptedAnswers.includes('Tecu.') && solLunaSilver?.acceptedAnswers.includes('the silver') && solLunaLoQue?.acceptedAnswers.includes('that witch') && !!solLunaSample && EL_SOL_Y_LA_LUNA_POOL.some((item) => item.id === solLunaSample.id), label: 'El Sol y La Luna quiz accepts short names, natural articles, and common typo variants' });
+      results.push({ ok: EL_SOL_Y_LA_LUNA_COMPREHENSION.length === 20 && EL_SOL_Y_LA_LUNA_VOCAB.length === 40 && EL_SOL_Y_LA_LUNA_POOL.length === 60 && getElSolYLunaPool('vocabulary').length === 40 && getElSolYLunaPool('comprehension').length === 20 && getElSolYLunaPool('mixed').length === 60 && new Set(EL_SOL_Y_LA_LUNA_POOL.map((item) => item.id)).size === 60 && EL_SOL_Y_LA_LUNA_POOL.every((item) => item.prompt && item.answer && item.distractors.length === 3 && new Set([item.answer,...item.distractors]).size === 4) && EL_SOL_Y_LA_LUNA_COMPREHENSION[3].acceptedAnswers.includes('Nano.') && EL_SOL_Y_LA_LUNA_COMPREHENSION[4].acceptedAnswers.includes('Tecu.') && solLunaSilver?.acceptedAnswers.includes('the silver') && solLunaLoQue?.acceptedAnswers.includes('that witch') && !!solLunaSample && EL_SOL_Y_LA_LUNA_POOL.some((item) => item.id === solLunaSample.id), label: 'El Sol y La Luna quiz supports vocabulary-only, comprehension-only, and mixed pools' });
       const storyQuestions = [...GUADALUPE_STORY_EASY, ...GUADALUPE_STORY_HARD];
       results.push({ ok: storyQuestions.every((item) => item.prompt && item.answer && item.distractors.length === 3 && new Set([item.answer,...item.distractors]).size === 4) && new Set(storyQuestions.map((item) => item.id)).size === 20, label: 'All 20 Spanish story questions have four distinct answer choices and stable IDs' });
       results.push({ ok: MODULES.find((m) => m.key === 'honors_ordinal_numbers')?.level === 2 && MODULES.find((m) => m.key === 'honors_test1_review')?.level === 2, label: 'Spanish 2 Honors modules are level 2 only' });

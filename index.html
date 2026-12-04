@@ -510,7 +510,18 @@ Developer note:
             <label><input type="checkbox" id="toggle_guadalupe_vocab" aria-label="Toggle Guadalupe Vocab module" /><span class="switch" aria-hidden="true"></span></label>
           </div>
           <div class="toggle">
-            <div><div class="label">Practice for El Sol y La Luna Quiz</div><div class="desc">A mix of story comprehension and vocabulary from the class packet.</div></div>
+            <div>
+              <div class="label">Practice for El Sol y La Luna Quiz</div>
+              <div class="desc">Story comprehension and vocabulary from the class packet.</div>
+              <div class="test-review-mode-control">
+                <label for="elSolYLunaContentMode">Practice</label>
+                <select id="elSolYLunaContentMode" aria-label="Choose El Sol y La Luna quiz content">
+                  <option value="mixed">Vocab + comprehension</option>
+                  <option value="vocabulary">Vocabulary only</option>
+                  <option value="comprehension">Comprehension only</option>
+                </select>
+              </div>
+            </div>
             <label><input type="checkbox" id="toggle_el_sol_y_la_luna_quiz" aria-label="Toggle Practice for El Sol y La Luna Quiz module" /><span class="switch" aria-hidden="true"></span></label>
           </div>
           <div class="toggle " id="test2ReviewModuleRow"><div><div class="label">Test 2 Review</div><div class="desc">Regular past-tense forms, irregular preterites, and scene choices.</div></div><label><input type="checkbox" id="toggle_test2_review" aria-label="Toggle Test 2 Review module" /><span class="switch" aria-hidden="true"></span></label></div>
@@ -834,7 +845,7 @@ Developer note:
 
 <script src="app-shared.js?v=20261202-release-notes-3"></script>
 <script src="library.js"></script>
-<script src="app.js?v=20261203-sol-luna-quiz-4"></script>
+<script src="app.js?v=20261203-sol-luna-quiz-5"></script>
 <script src="claro-refresh.js?v=20261201-claro-study-content-2"></script>
 </body>
 </html>
