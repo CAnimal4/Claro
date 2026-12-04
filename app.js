@@ -2148,15 +2148,16 @@ mean/nice
     if (practiceApp?.state?.settings?.prioritizeWeakQuestions) {
       const stats = practiceApp.state.userStats || {};
       const weights = arr.map((item) => {
-        const history = stats[item.id];
+        const itemId = item.progressId || item.id;
+        const history = stats[itemId];
         const attempts = Number(history?.attempts) || 0;
         const correct = Math.min(attempts, Number(history?.correct) || 0);
-        const accuracy = attempts ? correct / attempts : 0.5;
-        const evidence = Math.min(1, attempts / 5);
-        const weakness = (1 - accuracy) * (0.65 + evidence * 0.35);
-        const exploration = attempts ? 0.12 : 0.3;
-        const recentPenalty = recencySet.has(item.id) ? 0.45 : 1;
-        return Math.max(0.08, weakness + exploration) * recentPenalty;
+        const missRate = attempts ? (attempts - correct) / attempts : 0;
+        const unseenBoost = attempts ? 0 : 2.4;
+        const missedBoost = attempts ? missRate * 2.2 + (correct === 0 ? 0.35 : 0) : 0;
+        const masteredReduction = attempts >= 4 && correct === attempts ? 0.72 : 0;
+        const recentPenalty = recencySet.has(itemId) ? 0.38 : 1;
+        return Math.max(0.12, 1 + unseenBoost + missedBoost - masteredReduction) * recentPenalty;
       });
       const total = weights.reduce((sum, weight) => sum + weight, 0);
       let random = Math.random() * total;
@@ -2658,6 +2659,7 @@ mean/nice
       profileId: '',
       analyticsVersion: ANALYTICS_VERSION,
       practiceSessions: [],
+      activeSessionDrafts: {},
       lifetimeStats: { answered: 0, correct: 0, currentStreak: 0, bestStreak: 0 }
       ,lastLevel: 'spanish1'
       ,lastModule: null
@@ -2781,6 +2783,60 @@ mean/nice
         bestStreak: Math.max(0, Number(session?.bestStreak) || 0),
         modules: Array.isArray(session?.modules) ? session.modules.map((m) => String(m).slice(0, 80)).slice(0, 30) : []
       })).filter((session) => session.id && session.startedAt);
+    }
+    if (isPlainObject(raw.activeSessionDrafts)) {
+      out.activeSessionDrafts = {};
+      for (const classId of ['spanish1a', 'spanish1b', 'spanish2']) {
+        const draft = raw.activeSessionDrafts[classId];
+        if (!isPlainObject(draft) || !isPlainObject(draft.session) || !isPlainObject(draft.question)) continue;
+        const session = draft.session;
+        const question = draft.question;
+        if (!question.id || !question.module || !question.prompt) continue;
+        out.activeSessionDrafts[classId] = {
+          session: {
+            id: String(session.id || '').slice(0, 80),
+            level: classId === 'spanish2' ? 'spanish2' : 'spanish1',
+            classId,
+            startedAt: String(session.startedAt || '').slice(0, 40),
+            answered: Math.max(0, Number(session.answered) || 0),
+            correct: Math.max(0, Number(session.correct) || 0),
+            incorrect: Math.max(0, Number(session.incorrect) || 0),
+            currentStreak: Math.max(0, Number(session.currentStreak) || 0),
+            bestStreak: Math.max(0, Number(session.bestStreak) || 0),
+            modules: Array.isArray(session.modules) ? session.modules.map(x => String(x).slice(0, 80)).slice(-30) : [],
+            sectionCounts: isPlainObject(session.sectionCounts) ? session.sectionCounts : {},
+            target: session.target != null && Number.isFinite(Number(session.target)) ? Number(session.target) : null
+          },
+          question: {
+            id: String(question.id).slice(0, 120), module: String(question.module).slice(0, 80),
+            mode: String(question.mode || 'text').slice(0, 20), prompt: String(question.prompt).slice(0, 6000),
+            expectedDisplay: String(question.expectedDisplay || '').slice(0, 1000),
+            acceptable: Array.isArray(question.acceptable) ? question.acceptable.map(x => String(x).slice(0, 1000)).slice(0, 40) : [],
+            options: Array.isArray(question.options) ? question.options.map(x => String(x).slice(0, 1000)).slice(0, 20) : [],
+            correctIndex: Number.isInteger(question.correctIndex) ? question.correctIndex : null,
+            explanation: String(question.explanation || '').slice(0, 3000),
+            hint: String(question.hint || '').slice(0, 1000),
+            answerVariants: Array.isArray(question.answerVariants) ? question.answerVariants.map(x => String(x).slice(0, 1000)).slice(0, 20) : [],
+            acceptableTime: Array.isArray(question.acceptableTime) ? question.acceptableTime.map(x => String(x).slice(0, 80)).slice(0, 40) : [],
+            studyMode: !!question.studyMode,
+            number: question.number != null && Number.isFinite(Number(question.number)) ? Number(question.number) : null,
+            requireAccentExact: !!question.requireAccentExact,
+            differentTarget: !!question.differentTarget,
+            targetAnswerNorm: String(question.targetAnswerNorm || '').slice(0, 1000),
+            targetAnswerDisplay: String(question.targetAnswerDisplay || '').slice(0, 1000),
+            studyItem: isPlainObject(question.studyItem) ? question.studyItem : null
+          },
+          answered: !!draft.answered,
+          lastAnswerCorrect: !!draft.lastAnswerCorrect,
+          questionHadWrong: !!draft.questionHadWrong,
+          sessionQuestionRecorded: !!draft.sessionQuestionRecorded,
+          soloMode: typeof draft.soloMode === 'string' ? draft.soloMode.slice(0, 80) : null,
+          savedAt: String(draft.savedAt || '').slice(0, 40),
+          inputValue: String(draft.inputValue || '').slice(0, 1000),
+          selectedOptionIndex: Number.isInteger(draft.selectedOptionIndex) ? draft.selectedOptionIndex : null,
+          activity: ['standard', 'flashcards', 'typing', 'multiple_choice', 'mix'].includes(draft.activity) ? draft.activity : 'standard'
+        };
+      }
     }
     if (Number(raw.analyticsVersion) === ANALYTICS_VERSION && isPlainObject(raw.lifetimeStats)) {
       out.lifetimeStats = {
@@ -3025,12 +3081,19 @@ mean/nice
     ['tener vergüenza', 'to feel ashamed'], ['esperar', 'to wait; to hope'], ['obscurecer', 'to darken'], ['agarrar', 'to grab'], ['el conejo', 'rabbit'],
     ['arrojar', 'to throw; to hurl'], ['pegar', 'to hit; to stick'], ['fijarse en', 'to notice; to pay attention to'], ['felicitar', 'to congratulate'],
     ['los jóvenes', 'young people'], ['los viejitos', 'the elderly people'], ['discutir', 'to discuss; to argue'], ['entre sí', 'among themselves'],
-    ['lo que', 'what; that which'], ['tranquilamente', 'calmly'], ['costar la vida', 'to cost one’s life']
+    ['lo que', 'what; that which'], ['tranquilamente', 'calmly'], ['costar la vida', 'to cost one’s life'],
+    ['un salón', 'hall; room'], ['un zorro', 'fox'], ['echarse', 'to throw oneself; to jump into'], ['había', 'there was; there were'], ['hubo', 'there was; there were (completed event)'],
+    ['habría', 'there would be'], ['dijeron', 'they said'], ['quisieron', 'they wanted; they tried'], ['se había levantado', 'had gotten up'], ['pide', 'asks for'], ['pidió', 'asked for'],
+    ['pida', 'that someone ask for'], ['pidiera', 'asked for; were to ask for'], ['pidiendo', 'asking for'], ['queda', 'remains; is left'], ['dadas', 'given'], ['se pusieron', 'they put on; they became'],
+    ['mayores', 'older; bigger'], ['menores', 'younger; smaller'], ['se acercó', 'approached; came closer'], ['se retiró', 'withdrew; backed away'], ['hacia', 'toward'],
+    ['se acostó', 'lay down; went to bed'], ['tocarle a uno', 'to be someone’s turn'], ['no había fuego', 'there was no fire'], ['las luces', 'the lights'], ['el conejito', 'little rabbit'],
+    ['la liebre', 'hare'], ['tirar', 'to throw'], ['lanzar', 'to launch; to throw'], ['aventar', 'to toss; to throw'], ['pegándole', 'hitting it; sticking to it'], ['se fija', 'notices; pays attention'],
+    ['las luces celestiales', 'the celestial lights'], ['la luna', 'the moon'], ['el sol', 'the sun'], ['dar', 'to give'], ['tocar', 'to touch']
   ].map(([term, answer], index, all) => {
     const wrong = all.filter(([spanish]) => spanish !== term).map(([spanish]) => spanish);
     const offset = (index * 7) % wrong.length;
     const acceptedAnswers = [term, term.replace(/^(?:el|la|los|las|un|una|unos|unas)\s+/i, '')];
-    return { id: `sol-luna-vocab-${String(index + 1).padStart(2, '0')}`, prompt: `Translate into Spanish: <strong>${answer}</strong>`, answer: term, acceptedAnswers: [...new Set(acceptedAnswers)], distractors: [wrong[offset], wrong[(offset + 1) % wrong.length], wrong[(offset + 2) % wrong.length]], category: 'vocabulary' };
+    return { id: `sol-luna-vocab-es-${String(index + 1).padStart(2, '0')}`, prompt: `Translate into Spanish: <strong>${answer}</strong>`, answer: term, acceptedAnswers: [...new Set(acceptedAnswers)], distractors: [wrong[offset], wrong[(offset + 1) % wrong.length], wrong[(offset + 2) % wrong.length]], category: 'vocabulary' };
   });
   const EL_SOL_Y_LA_LUNA_POOL = [...EL_SOL_Y_LA_LUNA_COMPREHENSION, ...EL_SOL_Y_LA_LUNA_VOCAB];
   function getElSolYLunaPool(mode = 'mixed') {
@@ -3217,7 +3280,7 @@ mean/nice
       const pool=Math.random()<.67?TEST_FOR_REVIEW_POOLS.irregularPreterite:TEST_FOR_REVIEW_POOLS.irregularImperfect;
       let available=pool.filter(x=>!app.state.hiddenItems[x.id]&&!recent.has(x.id));
       if(!available.length) available=pool.filter(x=>!app.state.hiddenItems[x.id]);
-      item=available[Math.floor(Math.random()*available.length)];
+      item=pickByWeakScore(available, app.state.itemScores, recent);
       if(!item)return null;
       answer=item.answer;
       const person=HONORS_PERSONS_BY_CODE[item.person]?.display || personLabel(item.person);
@@ -3226,15 +3289,17 @@ mean/nice
       id=item.id;
       if(!hard){const all=[...TEST_FOR_REVIEW_POOLS.irregularPreterite,...TEST_FOR_REVIEW_POOLS.irregularImperfect].map(x=>x.answer);const options=shuffle([answer,...shuffle([...new Set(all.filter(x=>x!==answer))]).slice(0,3)]);return {module:moduleKey,id,mode:'mcq',prompt,options,correctIndex:options.indexOf(answer),expectedDisplay:answer,explanation};}
     } else if(bucket==='meaning'){
-      const pool=TEST_FOR_REVIEW_MEANINGS.filter(x=>!app.state.hiddenItems[x.id]&&!recent.has(x.id));
-      item=pool[Math.floor(Math.random()*pool.length)]||TEST_FOR_REVIEW_MEANINGS[0];
+      let pool=TEST_FOR_REVIEW_MEANINGS.filter(x=>!app.state.hiddenItems[x.id]&&!recent.has(x.id));
+      if(!pool.length) pool=TEST_FOR_REVIEW_MEANINGS.filter(x=>!app.state.hiddenItems[x.id]);
+      item=pickByWeakScore(pool, app.state.itemScores, recent)||TEST_FOR_REVIEW_MEANINGS[0];
       id=item.id; answer=item.answer;
       prompt=`What does <strong>${escapeHtml(item.context)}</strong> mean? (${item.verb}, ${item.tense})`;
       explanation=item.explain;
       if(!hard){const options=shuffle([item.answer,item.wrong,item.wrong2].filter(Boolean));return {module:moduleKey,id,mode:'mcq',prompt,options,correctIndex:options.indexOf(answer),expectedDisplay:answer,explanation};}
     } else {
-      const pool=TEST_FOR_REVIEW_USAGE_ITEMS.filter(x=>!app.state.hiddenItems[x.id]&&!recent.has(x.id));
-      item=pool[Math.floor(Math.random()*pool.length)]||TEST_FOR_REVIEW_USAGE_ITEMS[0];
+      let pool=TEST_FOR_REVIEW_USAGE_ITEMS.filter(x=>!app.state.hiddenItems[x.id]&&!recent.has(x.id));
+      if(!pool.length) pool=TEST_FOR_REVIEW_USAGE_ITEMS.filter(x=>!app.state.hiddenItems[x.id]);
+      item=pickByWeakScore(pool, app.state.itemScores, recent)||TEST_FOR_REVIEW_USAGE_ITEMS[0];
       id=item.id; answer=item.answer; prompt=`Complete the sentence with the correct ${item.tense} form of <strong>${escapeHtml(item.verb)}</strong>: ${escapeHtml(item.prompt)}`; explanation=item.why;
     }
     const acceptable=buildAcceptableAnswerSet([answer,...(item.alts||[])]);
@@ -3347,7 +3412,7 @@ mean/nice
         const timeItems=SUMMER_TIME_WORDS_POOL.map((item)=>({...item,id:`test2-${item.id}`}));
         const hidden=app.state.hiddenItems||{};
         const recent=new Set((app.recentByModule.test2_review||[]).slice(-5));
-        const choose=(pool)=>{const available=pool.filter((item)=>!hidden[item.id]);const fresh=available.filter((item)=>!recent.has(item.id));return (fresh.length?fresh:available)[Math.floor(Math.random()*(fresh.length?fresh:available).length)]||null;};
+        const choose=(pool)=>{const available=pool.filter((item)=>!hidden[item.id]);const fresh=available.filter((item)=>!recent.has(item.id));return pickByWeakScore(fresh.length?fresh:available,app.state.itemScores,recent)||null;};
         if (roll < 0.18) {
           const item=choose(timeItems); if(!item)return null;
           return { module:'test2_review', id:`test2-${item.id}`, mode:'text', prompt:`Past-tense time words: translate <strong>${escapeHtml(item.en)}</strong>.`, expectedDisplay:item.sp, acceptable:buildAcceptableAnswerSet([item.sp]), explanation:'Time words provide clues: a single completed event often uses the preterite; habits and background often use the imperfect.', requireAccentExact:true };
@@ -3891,7 +3956,8 @@ mean/nice
         const roll = Math.random();
         if (roll < 0.40) return generateGuadalupeComprehension(app, 'test3_review', [...GUADALUPE_STORY_EASY, ...GUADALUPE_STORY_HARD]);
         if (roll < 0.60) {
-          const item = GUADALUPE_VOCAB_POOL[Math.floor(Math.random() * GUADALUPE_VOCAB_POOL.length)];
+          const pool = GUADALUPE_VOCAB_POOL.filter(x => !app.state.hiddenItems[x.id]).map(x => ({ ...x, sourceId: x.id, progressId: `test3-${x.id}` }));
+          const item = pickByWeakScore(pool, app.state.itemScores, new Set(app.recentByModule.test3_review || []));
           if (!item) return null;
           const definition = GUADALUPE_SPANISH_DEFINITIONS[item.sp];
           const otherDefinitions = GUADALUPE_VOCAB_POOL.filter(x => x.id !== item.id).map(x => GUADALUPE_SPANISH_DEFINITIONS[x.sp]).filter(Boolean);
@@ -3900,14 +3966,14 @@ mean/nice
         }
         if (roll < 0.86) {
           const pool = Math.random() < 0.78 ? GROUP2_ITEMS : SUMMER_IRREGULAR_PRETERITE_POOL;
-          const available = pool.filter(x => !app.state.hiddenItems[x.id]);
-          const item = available[Math.floor(Math.random() * available.length)];
+          const available = pool.filter(x => !app.state.hiddenItems[x.id]).map(x => ({ ...x, sourceId: x.id, progressId: `test3-${x.id}` }));
+          const item = pickByWeakScore(available, app.state.itemScores, new Set(app.recentByModule.test3_review || []));
           if (!item) return null;
           const answer = item.answer || conjugate(item.verb, 'preterite', item.person);
           const options = shuffle([answer, ...shuffle([...new Set(pool.map(x => x.answer || conjugate(x.verb, 'preterite', x.person)).filter(x => x !== answer))]).slice(0, 3)]);
-          return { module:'test3_review', id:`test3-${item.id}`, mode:'mcq', prompt:`Conjuga <strong>${item.verb}</strong> para <strong>${personLabel(item.person)}</strong> en el pretérito.`, options, correctIndex:options.indexOf(answer), expectedDisplay:answer, explanation:`Forma correcta: ${answer}. El Grupo 2 incluye tener, estar, dar, ver, poner y querer.` };
+          return { module:'test3_review', id:`test3-${item.sourceId || item.id}`, mode:'mcq', prompt:`Conjuga <strong>${item.verb}</strong> para <strong>${personLabel(item.person)}</strong> en el pretérito.`, options, correctIndex:options.indexOf(answer), expectedDisplay:answer, explanation:`Forma correcta: ${answer}. El Grupo 2 incluye tener, estar, dar, ver, poner y querer.` };
         }
-        const item = TEST3_MEANINGS[Math.floor(Math.random() * TEST3_MEANINGS.length)];
+        const item = pickByWeakScore(TEST3_MEANINGS, app.state.itemScores, new Set(app.recentByModule.test3_review || []));
         const options = shuffle([item.answer, ...item.distractors]);
         return { module:'test3_review', id:item.id, mode:'mcq', prompt:item.prompt, options, correctIndex:options.indexOf(item.answer), expectedDisplay:item.answer, explanation:'El pretérito presenta el resultado o el momento completado; el imperfecto suele describir estados, hábitos o situaciones en curso.' };
       }
@@ -3918,7 +3984,8 @@ mean/nice
     const hidden = app.state.hiddenItems || {};
     const recent = new Set((app.recentByModule[moduleKey] || []).slice(-4));
     const available = pool.filter(item => !hidden[item.id] && !recent.has(item.id));
-    const item = (available.length ? available : pool.filter(x => !hidden[x.id]))[Math.floor(Math.random() * (available.length ? available.length : pool.filter(x => !hidden[x.id]).length))];
+    const fallback = pool.filter(item => !hidden[item.id]);
+    const item = pickByWeakScore(available.length ? available : fallback, app.state.itemScores, recent);
     if (!item) return null;
     const options = shuffle([item.answer, ...item.distractors]);
     return { module:moduleKey, id:item.id, mode:'mcq', prompt:item.prompt, options, correctIndex:options.indexOf(item.answer), expectedDisplay:item.answer, acceptedAnswers:item.acceptedAnswers || [], explanation:`La respuesta correcta es: ${item.answer}.` };
@@ -4127,6 +4194,7 @@ mean/nice
         this.ensureAriaLabels();
       // Load state
       this.state = getState();
+      this.state.activeSessionDrafts = this.state.activeSessionDrafts || {};
       // One-time rollout migration: the quiz was initially released disabled,
       // so some returning learners already have an explicit false value saved.
       // Make the new class quiz available once, without overriding later choices.
@@ -4262,6 +4330,7 @@ mean/nice
         homeCard: $('homeCard'),
         homeModuleSummary: $('homeModuleSummary'),
         enterPracticeBtn: $('enterPracticeBtn'),
+        resumeSessionNote: $('resumeSessionNote'),
         homeSettingsBtn: $('homeSettingsBtn'),
         allTimeAccuracy: $('allTimeAccuracy'),
         allTimeCorrect: $('allTimeCorrect'),
@@ -4464,6 +4533,7 @@ mean/nice
         endSessionOverlay: $('endSessionOverlay'),
         endSessionCloseBtn: $('endSessionCloseBtn'),
         continueSessionBtn: $('continueSessionBtn'),
+        pauseSessionBtn: $('pauseSessionBtn'),
         confirmEndSessionBtn: $('confirmEndSessionBtn'),
         endSessionSummary: $('endSessionSummary'),
 
@@ -4529,8 +4599,14 @@ mean/nice
         this.resumePracticeSession();
       });
       this.$.confirmEndSessionBtn.addEventListener('click', () => this.finishPracticeSession());
+      this.$.pauseSessionBtn.addEventListener('click', () => this.pausePracticeSession());
       this.$.endSessionOverlay.addEventListener('click', (e) => {
         if (e.target === this.$.endSessionOverlay) this.closeModal(this.$.endSessionOverlay);
+      });
+      window.addEventListener('pagehide', () => {
+        if (!this.activeSession) return;
+        this.syncActiveSessionDraft();
+        saveState(this.state);
       });
       this.$.toggle_mayo_madness.addEventListener('click', (e) => e.stopPropagation());
       this.$.toggle_mayo_madness.addEventListener('change', () => {
@@ -5521,6 +5597,7 @@ mean/nice
     },
 
     enterPractice() {
+      if (this.resumeSavedPracticeSession()) return;
       // Don't start a session that cannot produce a question. Adapters can
       // filter unavailable modules or modules whose questions are hidden.
       const enabledModules = this.getEnabledModules();
@@ -5545,7 +5622,21 @@ mean/nice
     },
 
     setLevel(level, { historyMode = 'replace' } = {}) {
-      this.currentClass = ['spanish1a','spanish1b','spanish2'].includes(level) ? level : (level === 'spanish2' ? 'spanish2' : 'spanish1b');
+      const nextClass = ['spanish1a','spanish1b','spanish2'].includes(level) ? level : 'spanish1b';
+      if (this.activeSession && this.currentClass && nextClass !== this.currentClass) {
+        this.syncActiveSessionDraft();
+        saveState(this.state);
+        this.activeSession = null;
+        this.currentQuestion = null;
+        this.answered = false;
+        this.lastAnswerCorrect = false;
+        this.questionHadWrong = false;
+        this.sessionQuestionRecorded = false;
+        this.closeModal(this.$.endSessionOverlay);
+        this.updateSessionStatsUI();
+        this.returnHome();
+      }
+      this.currentClass = nextClass;
       this.currentLevel = this.currentClass === 'spanish2' ? 'spanish2' : 'spanish1';
       const url = new URL(window.location.href);
       url.searchParams.set('class', this.currentClass);
@@ -5598,6 +5689,7 @@ mean/nice
           ? enabledSummerModules.map(m => m.name).join(', ')
           : 'No Spanish 2 Honors modules enabled yet';
       }
+      if (document.body.classList.contains('home-mode')) this.updateHomeSummary();
     },
 
     updateDocumentTitle() {
@@ -5636,7 +5728,113 @@ mean/nice
         target: this.getSessionTarget()
       };
       this.sessionQuestionRecorded = false;
+      this.lastAnswerCorrect = false;
+      this.questionHadWrong = false;
       this.updateSessionStatsUI();
+      this.saveSoon();
+    },
+
+    syncActiveSessionDraft() {
+      if (!this.state || !this.activeSession || !this.currentQuestion?.id) return null;
+      const session = this.activeSession;
+      const question = this.currentQuestion;
+      const acceptable = question.acceptable instanceof Set ? [...question.acceptable] : Array.isArray(question.acceptable) ? question.acceptable : [];
+      const selected = this.$?.mcqList?.querySelector('input[type="radio"]:checked');
+      const draft = {
+        session: {
+          id: session.id, level: session.level, classId: session.classId, startedAt: session.startedAt,
+          answered: session.answered, correct: session.correct, incorrect: session.incorrect,
+          currentStreak: session.currentStreak, bestStreak: session.bestStreak,
+          modules: [...(session.modules || [])], sectionCounts: session.sectionCounts || {}, target: session.target
+        },
+        question: {
+          id: question.id, module: question.module, mode: question.mode, prompt: question.prompt,
+          expectedDisplay: question.expectedDisplay, acceptable, options: question.options || [],
+          correctIndex: question.correctIndex, explanation: question.explanation, hint: question.hint,
+          answerVariants: question.answerVariants || [], studyMode: !!question.studyMode, number: question.number,
+          acceptableTime: question.acceptableTime ? [...question.acceptableTime] : [],
+          requireAccentExact: !!question.requireAccentExact, differentTarget: !!question.differentTarget,
+          targetAnswerNorm: question.targetAnswerNorm, targetAnswerDisplay: question.targetAnswerDisplay,
+          studyItem: question.studyItem || null
+        },
+        answered: !!this.answered,
+        lastAnswerCorrect: !!this.lastAnswerCorrect,
+        questionHadWrong: !!this.questionHadWrong,
+        sessionQuestionRecorded: !!this.sessionQuestionRecorded,
+        soloMode: this.soloMode || null,
+        savedAt: new Date().toISOString(),
+        inputValue: this.$?.answerInput?.value || this.$?.numberAnswerInput?.value || '',
+        selectedOptionIndex: selected ? Number(selected.value) : null,
+        activity: document.getElementById('studyActivity')?.value || 'standard'
+      };
+      this.state.activeSessionDrafts ||= {};
+      this.state.activeSessionDrafts[session.classId || this.currentClass || 'spanish1b'] = draft;
+      return draft;
+    },
+
+    resumeSavedPracticeSession() {
+      const classId = this.currentClass || 'spanish1b';
+      const draft = this.state.activeSessionDrafts?.[classId];
+      if (!draft?.question || !draft?.session || !modules[draft.question.module]) return false;
+      this.activeSession = { ...draft.session, modules: new Set(draft.session.modules || []) };
+      this.soloMode = draft.soloMode && this.isModulePracticeEnabled(draft.soloMode) ? draft.soloMode : null;
+      this.currentQuestion = {
+        ...draft.question,
+        acceptable: new Set(draft.question.acceptable || []),
+        options: Array.isArray(draft.question.options) ? [...draft.question.options] : [],
+        answerVariants: Array.isArray(draft.question.answerVariants) ? [...draft.question.answerVariants] : [],
+        acceptableTime: new Set(draft.question.acceptableTime || [])
+      };
+      this.currentNumber = this.currentQuestion.module === 'numbers' ? this.currentQuestion.number : null;
+      this.answered = false;
+      this.lastAnswerCorrect = false;
+      this.questionHadWrong = !!draft.questionHadWrong;
+      this.sessionQuestionRecorded = false;
+      this.$.homeCard.style.display = 'none';
+      this.$.mainCard.style.display = 'block';
+      document.body.classList.remove('home-mode');
+      document.body.classList.add('practice-mode');
+      this.renderQuestion(this.currentQuestion, { keepFeedback: false });
+      this.answered = !!draft.answered;
+      this.lastAnswerCorrect = !!draft.lastAnswerCorrect;
+      this.questionHadWrong = !!draft.questionHadWrong;
+      this.sessionQuestionRecorded = !!draft.sessionQuestionRecorded;
+      if (draft.inputValue) {
+        if (this.currentQuestion.module === 'numbers') setTimeout(() => { this.$.numberAnswerInput.value = draft.inputValue; }, 0);
+        else this.$.answerInput.value = draft.inputValue;
+      }
+      if (Number.isInteger(draft.selectedOptionIndex)) {
+        const radio = this.$.mcqList?.querySelector(`input[type="radio"][value="${draft.selectedOptionIndex}"]`);
+        if (radio) radio.checked = true;
+      }
+      if (this.answered && this.currentQuestion.module === 'numbers') this.setNumberFeedback('Correct — press Next when you’re ready.', 'good');
+      else if (this.answered) this.setFeedback('Correct — press Next when you’re ready.', 'good');
+      else if (this.questionHadWrong) this.setFeedback('Not quite yet. Try again; get this one right to continue.', 'bad');
+      if (this.currentQuestion.module === 'numbers') this.$.nextNumbersBtn.disabled = !this.lastAnswerCorrect;
+      else this.$.nextQBtn.disabled = !this.lastAnswerCorrect;
+      if (draft.answered && draft.activity === 'flashcards') {
+        this.nextQuestion({ keepFeedback: false });
+        return true;
+      }
+      this.updateSessionStatsUI();
+      this.saveSoon();
+      return true;
+    },
+
+    pausePracticeSession() {
+      if (this.activeSession) {
+        this.syncActiveSessionDraft();
+        saveState(this.state);
+      }
+      this.activeSession = null;
+      this.currentQuestion = null;
+      this.answered = false;
+      this.lastAnswerCorrect = false;
+      this.questionHadWrong = false;
+      this.sessionQuestionRecorded = false;
+      this.closeModal(this.$.endSessionOverlay);
+      this.updateSessionStatsUI();
+      this.returnHome();
     },
 
     getSessionTarget() {
@@ -5712,9 +5910,13 @@ mean/nice
         modules: Array.from(session.modules)
       });
       this.state.practiceSessions = this.state.practiceSessions.slice(-50);
+      delete this.state.activeSessionDrafts?.[session.classId || this.currentClass || 'spanish1b'];
       this.activeSession = null;
       this.sessionQuestionRecorded = false;
       this.currentQuestion = null;
+      this.answered = false;
+      this.lastAnswerCorrect = false;
+      this.questionHadWrong = false;
       this.closeModal(this.$.endSessionOverlay);
       saveState(this.state);
       this.updateSessionStatsUI();
@@ -5779,6 +5981,18 @@ mean/nice
         .filter(m => this.isModuleInCurrentLevel(m) && this.isModulePracticeEnabled(m.key))
         .map(m => m.name);
       this.$.homeModuleSummary.textContent = names.length ? names.join(', ') : 'No modules selected yet';
+      const classId = this.currentClass || (this.currentLevel === 'spanish2' ? 'spanish2' : 'spanish1b');
+      const draft = this.state.activeSessionDrafts?.[classId];
+      if (this.$.resumeSessionNote) {
+        this.$.resumeSessionNote.hidden = !draft;
+        this.$.resumeSessionNote.textContent = draft ? `Saved on this device · ${draft.session.answered} answers so far` : '';
+      }
+      if (draft && this.$.enterPracticeBtn) {
+        const label = classId === 'spanish2' ? 'Spanish 2 Honors' : classId === 'spanish1a' ? 'Spanish 1A' : 'Spanish 1B';
+        this.$.enterPracticeBtn.innerHTML = `Resume ${label} session <span aria-hidden="true">→</span>`;
+      } else if (this.$.enterPracticeBtn && classId !== 'spanish1a') {
+        this.$.enterPracticeBtn.innerHTML = `Continue ${classId === 'spanish2' ? 'Spanish 2 Honors' : 'Spanish 1B'} <span aria-hidden="true">→</span>`;
+      }
     },
 
     updateCountsRow() {
@@ -5943,12 +6157,12 @@ mean/nice
     nextQuestion(opts = {}) {
       const { forceModule = null, keepFeedback = false } = opts;
 
-      if (this.currentQuestion && !forceModule && !this.canAdvanceFromCurrentQuestion()) {
+      if (this.currentQuestion && !this.canAdvanceFromCurrentQuestion()) {
         if (this.currentQuestion.module === 'numbers' && !this.currentQuestion.studyMode) {
-          this.setNumberFeedback('Type the correct Spanish spelling to continue.', 'bad');
+          this.setNumberFeedback('Get the Spanish spelling right to continue.', 'bad');
           if (this.$.numberAnswerInput && this.$.numberAnswerInput.offsetParent !== null) this.$.numberAnswerInput.focus();
         } else {
-          this.setFeedback('Type the correct answer to continue.', 'bad');
+          this.setFeedback('Get this answer right to continue.', 'bad');
         }
         if (this.currentQuestion.mode === 'text' && this.$.answerInput && this.$.answerInput.offsetParent !== null) {
           this.$.answerInput.focus();
@@ -6000,6 +6214,8 @@ mean/nice
 
       this.currentQuestion = q;
       this.answered = false;
+      this.lastAnswerCorrect = false;
+      this.questionHadWrong = false;
       this.sessionQuestionRecorded = false;
       this.prepareAnswerTarget(q);
 
@@ -6012,14 +6228,14 @@ mean/nice
       this.updateSoloButtonsDisabled();
       this.updateCountsRow();
       this.updateHiddenCountLabel();
+      this.saveSoon();
     },
 
     canAdvanceFromCurrentQuestion() {
       const q = this.currentQuestion;
       if (!q) return true;
-      if (q.module === 'numbers' && !q.studyMode) return !this.state.settings.numbersRequireTyping || !!this.answered;
-      if (q.mode === 'mcq') return !!this.answered;
-      if (q.mode === 'text') return !!this.answered;
+      if (q.module === 'numbers' && !q.studyMode) return !this.state.settings.numbersRequireTyping || (!!this.answered && !!this.lastAnswerCorrect);
+      if (q.mode === 'mcq' || q.mode === 'text') return !!this.answered && !!this.lastAnswerCorrect;
       return true;
     },
 
@@ -6181,14 +6397,19 @@ mean/nice
       if (correct) {
         const accentNote = this.accentNoteIfNeeded(user, expected);
         this.answered = true;
+        this.lastAnswerCorrect = true;
+        this.questionHadWrong = false;
         this.$.numberSpanish.textContent = expected;
         this.setNumberFeedback(`Correct: <strong>${escapeHtml(expected)}</strong>${accentNote ? `<br><small>${accentNote}</small>` : ''}`, 'good');
       } else {
-        this.answered = true;
+        this.answered = false;
+        this.lastAnswerCorrect = false;
+        this.questionHadWrong = true;
+        this.sessionQuestionRecorded = false;
         this.$.numberSpanish.textContent = expected;
-        this.setNumberFeedback(`Incorrect. Correct answer: <strong>${escapeHtml(expected)}</strong>`, 'bad');
+        this.setNumberFeedback(`Not quite. Correct answer: <strong>${escapeHtml(expected)}</strong><br>Try again to continue.`, 'bad');
       }
-      if (this.answered) this.$.nextNumbersBtn.disabled = false;
+      this.$.nextNumbersBtn.disabled = !this.lastAnswerCorrect;
       this.saveSoon();
     },
 
@@ -6443,7 +6664,7 @@ mean/nice
 
       // Never-show button always visible
       this.$.neverBtn.disabled = !q || !q.id;
-      this.$.nextQBtn.disabled = !this.answered;
+      this.$.nextQBtn.disabled = !this.lastAnswerCorrect;
 
       if (q.module === 'numbers' && !q.studyMode) {
         this.$.numbersSection.style.display = '';
@@ -6454,7 +6675,7 @@ mean/nice
         this.$.numberSpanish.textContent = '';
         this.$.practiceIndicator.textContent = this.numbersStatus || '';
         const typingOn = !!this.state.settings.numbersRequireTyping;
-        this.$.nextNumbersBtn.disabled = typingOn && !this.answered;
+        this.$.nextNumbersBtn.disabled = typingOn && !this.lastAnswerCorrect;
         this.$.numberTypingBlock.style.display = typingOn ? '' : 'none';
         this.$.submitNumberBtn.style.display = typingOn ? '' : 'none';
         this.$.revealBtn.textContent = typingOn ? 'Show answer' : 'Reveal in Spanish';
@@ -6617,7 +6838,7 @@ mean/nice
       if (!q || (q.module === 'numbers' && !q.studyMode)) return; // legacy Numbers uses its dedicated answer flow
 
       if (this.answered) {
-        this.setFeedback('Already answered — press Next to continue.', 'neutral');
+        this.setFeedback('Correct — press Next when you’re ready.', 'neutral');
         return;
       }
 
@@ -6672,7 +6893,7 @@ mean/nice
           const targetNote = targetMissed ? '<br><small>This was valid. This exercise was practicing a different answer.</small>' : '';
           this.setFeedback(`✅ Correct: <strong>${escapeHtml(user.trim())}</strong>${targetNote}${accentNote ? `<br><small>${accentNote}</small>` : ''}<br><small>${q.explanation || ''}</small>`, 'good');
         } else {
-          this.setFeedback(`❌ Incorrect. Correct answer: <strong>${escapeHtml(q.expectedDisplay)}</strong><br><small>${q.explanation || ''}</small><br><small>Review the correction, then press Next when ready.</small>`, 'bad');
+          this.setFeedback(`❌ Not quite. Correct answer: <strong>${escapeHtml(q.expectedDisplay)}</strong><br><small>${q.explanation || ''}</small><br><small>Try again. Get it right to continue.</small>`, 'bad');
         }
       }
 
@@ -6681,9 +6902,12 @@ mean/nice
       this.adjustItemScore(q.id, correct);
       this.recordSessionAnswer(correct);
 
-      this.answered = true;
-      if (q.module === 'numbers' && !q.studyMode) this.$.nextNumbersBtn.disabled = false;
-      else this.$.nextQBtn.disabled = false;
+      this.answered = !!correct;
+      this.lastAnswerCorrect = !!correct;
+      this.questionHadWrong = !correct || !!this.questionHadWrong;
+      if (!correct) this.sessionQuestionRecorded = false;
+      if (q.module === 'numbers' && !q.studyMode) this.$.nextNumbersBtn.disabled = !correct;
+      else this.$.nextQBtn.disabled = !correct;
       this.saveSoon();
     },
 
@@ -7062,6 +7286,7 @@ mean/nice
     saveSoon() {
       clearTimeout(this.saveTimer);
       this.state.hiddenQuestions = this.state.hiddenItems;
+      this.syncActiveSessionDraft();
       this.saveTimer = setTimeout(() => saveState(this.state), 450);
     },
 
@@ -7095,7 +7320,7 @@ mean/nice
       const solLunaSample = modules.el_sol_y_la_luna_quiz.generateQuestion(this);
       const solLunaSilver = EL_SOL_Y_LA_LUNA_VOCAB.find((item) => item.prompt.includes('silver'));
       const solLunaLoQue = EL_SOL_Y_LA_LUNA_VOCAB.find((item) => item.answer === 'lo que');
-      results.push({ ok: EL_SOL_Y_LA_LUNA_COMPREHENSION.length === 20 && EL_SOL_Y_LA_LUNA_VOCAB.length === 40 && EL_SOL_Y_LA_LUNA_POOL.length === 60 && getElSolYLunaPool('vocabulary').length === 40 && getElSolYLunaPool('comprehension').length === 20 && getElSolYLunaPool('mixed').length === 60 && new Set(EL_SOL_Y_LA_LUNA_POOL.map((item) => item.id)).size === 60 && EL_SOL_Y_LA_LUNA_POOL.every((item) => item.prompt && item.answer && item.distractors.length === 3 && new Set([item.answer,...item.distractors]).size === 4) && EL_SOL_Y_LA_LUNA_COMPREHENSION[3].acceptedAnswers.includes('Nano.') && EL_SOL_Y_LA_LUNA_COMPREHENSION[4].acceptedAnswers.includes('Tecu.') && solLunaSilver?.answer === 'la plata' && solLunaSilver.acceptedAnswers.includes('plata') && solLunaLoQue?.prompt.includes('that which') && lenientSolLunaVocabMatch('la plta', [solLunaSilver.answer]) && !!solLunaSample && EL_SOL_Y_LA_LUNA_POOL.some((item) => item.id === solLunaSample.id), label: 'El Sol y La Luna vocabulary prompts English, expects Spanish, and accepts missing articles and small typos' });
+      results.push({ ok: EL_SOL_Y_LA_LUNA_COMPREHENSION.length === 20 && EL_SOL_Y_LA_LUNA_VOCAB.length === 78 && EL_SOL_Y_LA_LUNA_POOL.length === 98 && getElSolYLunaPool('vocabulary').length === 78 && getElSolYLunaPool('comprehension').length === 20 && getElSolYLunaPool('mixed').length === 98 && new Set(EL_SOL_Y_LA_LUNA_POOL.map((item) => item.id)).size === 98 && EL_SOL_Y_LA_LUNA_POOL.every((item) => item.prompt && item.answer && item.distractors.length === 3 && new Set([item.answer,...item.distractors]).size === 4) && EL_SOL_Y_LA_LUNA_COMPREHENSION[3].acceptedAnswers.includes('Nano.') && EL_SOL_Y_LA_LUNA_COMPREHENSION[4].acceptedAnswers.includes('Tecu.') && solLunaSilver?.answer === 'la plata' && solLunaSilver.acceptedAnswers.includes('plata') && solLunaLoQue?.prompt.includes('that which') && lenientSolLunaVocabMatch('la plta', [solLunaSilver.answer]) && !!solLunaSample && EL_SOL_Y_LA_LUNA_POOL.some((item) => item.id === solLunaSample.id), label: 'El Sol y La Luna vocabulary prompts English, expects Spanish, covers the packet, and tolerates small typos' });
       const storyQuestions = [...GUADALUPE_STORY_EASY, ...GUADALUPE_STORY_HARD];
       results.push({ ok: storyQuestions.every((item) => item.prompt && item.answer && item.distractors.length === 3 && new Set([item.answer,...item.distractors]).size === 4) && new Set(storyQuestions.map((item) => item.id)).size === 20, label: 'All 20 Spanish story questions have four distinct answer choices and stable IDs' });
       results.push({ ok: MODULES.find((m) => m.key === 'honors_ordinal_numbers')?.level === 2 && MODULES.find((m) => m.key === 'honors_test1_review')?.level === 2, label: 'Spanish 2 Honors modules are level 2 only' });
@@ -7261,24 +7486,41 @@ mean/nice
       results.push({ ok: typeof this.canAdvanceFromCurrentQuestion === 'function', label: 'Answered text questions can continue after correction feedback' });
       const priorQuestion = this.currentQuestion;
       const priorAnswered = this.answered;
+      const priorLastCorrect = this.lastAnswerCorrect;
       const priorNumbersRequireTyping = this.state.settings.numbersRequireTyping;
       this.currentQuestion = { module: 'vocab', mode: 'text', id: 'smoke-text' };
-      this.answered = false;
+      this.answered = false; this.lastAnswerCorrect = false;
       const blockTextAdvance = this.canAdvanceFromCurrentQuestion() === false;
+      this.answered = true; this.lastAnswerCorrect = false;
+      const blockWrongTextAdvance = this.canAdvanceFromCurrentQuestion() === false;
+      this.lastAnswerCorrect = true;
+      const allowCorrectTextAdvance = this.canAdvanceFromCurrentQuestion() === true;
       this.currentQuestion = { module: 'commands', mode: 'mcq', id: 'smoke-mcq' };
-      this.answered = false;
-      const blockMcqAdvance = this.canAdvanceFromCurrentQuestion() === false;
-      this.answered = true;
-      const allowAnsweredMcqAdvance = this.canAdvanceFromCurrentQuestion() === true;
-      this.answered = false;
+      this.answered = true; this.lastAnswerCorrect = false;
+      const blockWrongMcqAdvance = this.canAdvanceFromCurrentQuestion() === false;
+      this.lastAnswerCorrect = true;
+      const allowCorrectMcqAdvance = this.canAdvanceFromCurrentQuestion() === true;
       this.state.settings.numbersRequireTyping = false;
       this.currentQuestion = { module: 'numbers', mode: 'numbers', id: 'smoke-num' };
-      this.answered = false;
-      const allowNumbersAdvance = this.canAdvanceFromCurrentQuestion() === true;
+      this.answered = false; this.lastAnswerCorrect = false;
+      const allowNumbersRevealAdvance = this.canAdvanceFromCurrentQuestion() === true;
+      this.state.settings.numbersRequireTyping = true;
+      const blockWrongNumberAdvance = this.canAdvanceFromCurrentQuestion() === false;
+      this.answered = true; this.lastAnswerCorrect = true;
+      const allowCorrectNumberAdvance = this.canAdvanceFromCurrentQuestion() === true;
       this.state.settings.numbersRequireTyping = priorNumbersRequireTyping;
       this.currentQuestion = priorQuestion;
       this.answered = priorAnswered;
-      results.push({ ok: blockTextAdvance && blockMcqAdvance && allowAnsweredMcqAdvance && allowNumbersAdvance, label: 'Text and multiple-choice questions require feedback before Next, then allow review' });
+      this.lastAnswerCorrect = priorLastCorrect;
+      results.push({ ok: blockTextAdvance && blockWrongTextAdvance && allowCorrectTextAdvance && blockWrongMcqAdvance && allowCorrectMcqAdvance && allowNumbersRevealAdvance && blockWrongNumberAdvance && allowCorrectNumberAdvance, label: 'Wrong answers cannot advance; correct typed, choice, and number answers can' });
+      const priorityPracticeApp = { state: { settings: { prioritizeWeakQuestions: true }, userStats: { mastered: { attempts: 6, correct: 6 }, missed: { attempts: 3, correct: 0 } } } };
+      const priorityScoreMap = { __practiceApp: priorityPracticeApp };
+      const priorityItems = [{ id: 'new' }, { id: 'missed' }, { id: 'mastered' }];
+      const priorityWeights = [0, 0, 0];
+      const originalRandom = Math.random;
+      try { for (let i = 0; i < 200; i++) { const chosen = pickByWeakScore(priorityItems, priorityScoreMap, new Set()); if (chosen) priorityWeights[priorityItems.indexOf(chosen)]++; } }
+      finally { Math.random = originalRandom; }
+      results.push({ ok: priorityWeights[0] > priorityWeights[2] && priorityWeights[1] > priorityWeights[2], label: 'New and missed items get more practice than repeatedly mastered items' });
 
       const pass = results.filter((r) => r.ok).length;
       const lines = results.map((r) => `${r.ok ? 'PASS' : 'FAIL'}: ${r.label}`);

@@ -114,6 +114,7 @@ Developer note:
       <div class="level-switch legacy-level-switch" role="tablist" aria-label="Class" hidden><button class="level-tab is-active" id="spanish1Tab" role="tab" aria-selected="true">Spanish 1</button><button class="level-tab" id="spanish2Tab" role="tab" aria-selected="false">Spanish 2 Honors</button></div>
       <div class="home-actions">
         <button class="btn primary home-start-btn" id="enterPracticeBtn">Continue studying <span aria-hidden="true">→</span></button>
+        <small id="resumeSessionNote" class="muted" hidden></small>
         <button class="btn home-settings-btn" id="homeSettingsBtn">Choose modules</button><button class="btn" id="requestModuleBtn" type="button">Request a module</button>
       </div>
       <section class="dashboard-analytics" id="dashboardAnalytics" aria-labelledby="analyticsTitle">
@@ -739,6 +740,7 @@ Developer note:
       <div class="end-session-summary" id="endSessionSummary"></div>
       <div class="feedback-form-actions">
         <button class="btn ghost" id="continueSessionBtn">Keep practicing</button>
+        <button class="btn" id="pauseSessionBtn">Pause &amp; return home</button>
         <button class="btn primary" id="confirmEndSessionBtn">End &amp; save session</button>
       </div>
     </div>
@@ -845,7 +847,7 @@ Developer note:
 
 <script src="app-shared.js?v=20261202-release-notes-3"></script>
 <script src="library.js"></script>
-<script src="app.js?v=20261203-sol-luna-quiz-6"></script>
-<script src="claro-refresh.js?v=20261201-claro-study-content-2"></script>
+<script src="app.js?v=20261203-session-resume-1"></script>
+<script src="claro-refresh.js?v=20261203-session-resume-1"></script>
 </body>
 </html>
