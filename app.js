@@ -125,6 +125,7 @@ window.LearningAppShared?.registerUpdate({id:'claro-test4-review-groups-2026-10'
     { key: 'guadalupe_story_hard', name: 'Guadalupe Story · Difícil', description: 'Comprensión lectora: inferencias y detalles del cuento.', level: 2, category: 'Spanish 2 Honors' },
     { key: 'guadalupe_story_easy', name: 'Guadalupe Story · Fácil', description: 'Comprensión lectora: preguntas directas sobre el cuento.', level: 2, category: 'Spanish 2 Honors' },
     { key: 'guadalupe_vocab', name: 'Guadalupe Vocab', description: 'Vocabulary and meaning distinctions from the Guadalupe story.', level: 2, category: 'Spanish 2 Honors' },
+    { key: 'el_sol_y_la_luna_quiz', name: 'Practice for El Sol y La Luna Quiz', description: 'Story comprehension and vocabulary practice from the Aztec creation legend.', level: 2, category: 'Spanish 2 Honors' },
     { key: 'test2_review', name: 'Test 2 Review', description: 'Regular past-tense forms, key irregular preterites, and Rogelio scene practice.', level: 2, category: 'Spanish 2 Honors' },
     { key: 'honors_test1_review', name: 'Test 1 Review', description: 'Preterite, imperfect, past-tense vocabulary, tense choice, and verb translation.', level: 2, category: 'Spanish 2 Honors' },
     { key: 'honors_ordinal_numbers', name: 'Ordinal Numbers', description: 'First, second, third, and beyond — ordinal numbers, gender agreement, and real sentence practice.', level: 2, category: 'Spanish 2 Honors' }
@@ -2601,6 +2602,7 @@ mean/nice
           honors_test1_review: false,
           test2_review: false,
           guadalupe_vocab: false,
+          el_sol_y_la_luna_quiz: false,
           guadalupe_story_easy: false,
           guadalupe_story_hard: false,
           irregular_preterite_group2: false,
@@ -2960,6 +2962,52 @@ mean/nice
     ['El verano pasado ___ en México.', 'vivir', '1p', 'preterite', 'completed time period'],
     ['Normalmente ___ a las siete.', 'trabajar', '1s', 'imperfect', 'habitual action']
   ].map(([sentence, verb, person, tense, clue], index) => ({ id: `honors-choice-${index + 1}`, sentence, verb, person, tense, clue }));
+
+  // El Sol y La Luna quiz prep: questions are sourced from the supplied class
+  // packet. Stable IDs keep progress and hidden-item state consistent.
+  const EL_SOL_Y_LA_LUNA_COMPREHENSION = [
+    ['¿Qué es Teotihuacán?', 'La ciudad donde se reunieron los dioses.', ['Un templo junto al mar.', 'El hogar de Nanahuatzin.', 'Una montaña donde vivía el conejo.']],
+    ['¿Cuál fue la gran tarea de los dioses?', 'Dar luz al mundo.', ['Construir una ciudad.', 'Encontrar un conejo.', 'Elegir al dios más rico.']],
+    ['¿Quiénes son los dos personajes principales?', 'Tecuciztécatl y Nanahuatzin.', ['Quetzalcóatl y Tezcatlipoca.', 'El Sol y el conejo.', 'Dos dioses jóvenes sin nombre.']],
+    ['¿Quién entró en la hoguera primero?', 'Nanahuatzin.', ['Tecuciztécatl.', 'El dios del conejo.', 'Los dos entraron al mismo tiempo.']],
+    ['¿Quién entró en la hoguera segundo?', 'Tecuciztécatl.', ['Nanahuatzin.', 'El dios más viejo.', 'Ningún otro dios entró.']],
+    ['¿Quién era el viejito humilde?', 'Nanahuatzin.', ['Tecuciztécatl.', 'El dios que lanzó el conejo.', 'El dios del fuego.']],
+    ['¿Quién era el dios arrogante que se burlaba de otros?', 'Tecuciztécatl.', ['Nanahuatzin.', 'El dios del conejo.', 'Un joven de Teotihuacán.']],
+    ['¿Quién dijo primero que estaba dispuesto a echarse al fuego?', 'Tecuciztécatl.', ['Nanahuatzin.', 'El dios del Sol.', 'Todos los dioses a la vez.']],
+    ['¿Quién entró en la hoguera después de intentarlo cuatro veces?', 'Tecuciztécatl.', ['Nanahuatzin.', 'El dios que lanzó el conejo.', 'Ninguno de los dos.']],
+    ['¿Qué pasó cuando Nanahuatzin entró en la hoguera?', 'Se convirtió en el Sol.', ['Se convirtió en la Luna.', 'La hoguera se apagó.', 'Se convirtió en un conejo.']],
+    ['¿Qué dios es representado por la Luna?', 'Tecuciztécatl.', ['Nanahuatzin.', 'El dios del fuego.', 'El dios que organizó la ceremonia.']],
+    ['¿Por qué un dios lanzó un conejo hacia la Luna?', 'Para hacerla menos brillante que el Sol.', ['Para ayudarla a entrar en la hoguera.', 'Para convertirla en el Sol.', 'Para alimentar a los dioses.']],
+    ['¿Qué quedó visible en la Luna después de que lanzaron el conejo?', 'Las huellas del conejo.', ['Una hoguera.', 'La ciudad de Teotihuacán.', 'Las manos de Nanahuatzin.']],
+    ['¿Por qué no querían dos luces iguales?', 'El Sol y la Luna debían tener diferente brillo.', ['Los dioses necesitaban cuatro luces.', 'La Luna tenía que desaparecer.', 'La hoguera no podía producir luz.']],
+    ['¿Cuántos dioses necesitaban sacrificarse para dar luz al mundo?', 'Dos dioses.', ['Un dios.', 'Cuatro dioses.', 'Todos los dioses.']],
+    ['¿Quién recibió las felicitaciones mayores?', 'Nanahuatzin.', ['Tecuciztécatl.', 'El dios que lanzó el conejo.', 'Los dos recibieron las mismas.']],
+    ['¿Dónde discutían y se movían los dioses?', 'En Teotihuacán.', ['En la Luna.', 'En una casa de algodón.', 'En el mar.']],
+    ['¿Qué hizo Tecuciztécatl cuando llegó el momento de entrar?', 'Se acercó a la hoguera, pero retrocedió cuatro veces.', ['Entró de inmediato sin dudar.', 'Apagó el fuego.', 'Lanzó un conejo a Nanahuatzin.']],
+    ['¿Qué hicieron los dioses durante la semana de preparación?', 'Esperaron y se prepararon para la ceremonia.', ['Entraron todos en el fuego.', 'Se fueron de Teotihuacán.', 'Construyeron la Luna.']],
+    ['¿Qué idea central enseña la historia?', 'El valor y la humildad de Nanahuatzin dieron luz al mundo.', ['La riqueza siempre da más valor.', 'El conejo creó el Sol.', 'Los dioses no necesitaban luz.']]
+  ].map(([prompt, answer, distractors], index) => ({ id: `sol-luna-comp-${String(index + 1).padStart(2, '0')}`, prompt, answer, distractors, category: 'comprehension' }));
+
+  const EL_SOL_Y_LA_LUNA_VOCAB = [
+    ['la hoguera', 'bonfire'], ['el fuego', 'fire'], ['dar luz', 'to give light'], ['el dios', 'god'], ['celestial', 'celestial; heavenly'],
+    ['las huellas', 'footprints; tracks'], ['el cuerpo', 'body'], ['ofrecer', 'to offer'], ['atreverse', 'to dare'], ['tan valiente como', 'as brave as'],
+    ['burlarse de', 'to make fun of'], ['la mano', 'hand'], ['gritar', 'to shout; to yell'], ['pedir', 'to ask for'], ['quedar', 'to remain; to be left'],
+    ['ponerse', 'to become; to put on'], ['el algodón', 'cotton'], ['el oro', 'gold'], ['la plata', 'silver'], ['acercarse', 'to approach; to come closer'],
+    ['encender', 'to light; to ignite'], ['retirarse', 'to withdraw; to back away'], ['tratar de entrar', 'to try to enter'], ['acostarse', 'to lie down'],
+    ['tener vergüenza', 'to feel ashamed'], ['esperar', 'to wait; to hope'], ['obscurecer', 'to darken'], ['agarrar', 'to grab'], ['el conejo', 'rabbit'],
+    ['arrojar', 'to throw; to hurl'], ['pegar', 'to hit; to stick'], ['fijarse en', 'to notice; to pay attention to'], ['felicitar', 'to congratulate'],
+    ['los jóvenes', 'young people'], ['los viejitos', 'the elderly people'], ['discutir', 'to discuss; to argue'], ['entre sí', 'among themselves'],
+    ['lo que', 'what; that which'], ['tranquilamente', 'calmly'], ['costar la vida', 'to cost one’s life']
+  ].map(([term, answer], index, all) => {
+    const wrong = all.filter(([, meaning]) => meaning !== answer).map(([, meaning]) => meaning);
+    const offset = (index * 7) % wrong.length;
+    return { id: `sol-luna-vocab-${String(index + 1).padStart(2, '0')}`, prompt: `¿Qué significa <strong>${term}</strong>?`, answer, distractors: [wrong[offset], wrong[(offset + 1) % wrong.length], wrong[(offset + 2) % wrong.length]], category: 'vocabulary' };
+  });
+  const EL_SOL_Y_LA_LUNA_POOL = [...EL_SOL_Y_LA_LUNA_COMPREHENSION, ...EL_SOL_Y_LA_LUNA_VOCAB];
+
+  function generateElSolYLunaQuestion(app) {
+    return generateGuadalupeComprehension(app, 'el_sol_y_la_luna_quiz', EL_SOL_Y_LA_LUNA_POOL);
+  }
 
   // Guadalupe story vocabulary. Every row is intentionally its own card,
   // including pairs whose English meanings overlap but whose Spanish form or
@@ -3781,6 +3829,9 @@ mean/nice
         };
       }
     },
+    el_sol_y_la_luna_quiz: {
+      generateQuestion(app) { return generateElSolYLunaQuestion(app); }
+    },
     guadalupe_story_easy: {
       generateQuestion(app) { return generateGuadalupeComprehension(app, 'guadalupe_story_easy', GUADALUPE_STORY_EASY); }
     },
@@ -4019,6 +4070,7 @@ mean/nice
       summer_tense_choice: [],
       summer_translations: [],
       guadalupe_vocab: [],
+      el_sol_y_la_luna_quiz: [],
       guadalupe_story_easy: [],
       guadalupe_story_hard: [],
       irregular_preterite_group2: [],
@@ -4303,6 +4355,7 @@ mean/nice
         toggle_honors_test1_review: $('toggle_honors_test1_review'),
         toggle_test2_review: $('toggle_test2_review'),
         toggle_guadalupe_vocab: $('toggle_guadalupe_vocab'),
+        toggle_el_sol_y_la_luna_quiz: $('toggle_el_sol_y_la_luna_quiz'),
         toggle_guadalupe_story_easy: $('toggle_guadalupe_story_easy'),
         toggle_guadalupe_story_hard: $('toggle_guadalupe_story_hard'),
         toggle_irregular_preterite_group2: $('toggle_irregular_preterite_group2'),
@@ -5365,6 +5418,11 @@ mean/nice
         return { total, available: Math.max(0, total - hiddenCount) };
       }
 
+      if (moduleKey === 'el_sol_y_la_luna_quiz') {
+        const hiddenCount = EL_SOL_Y_LA_LUNA_POOL.filter(item => hidden[item.id]).length;
+        return { total: EL_SOL_Y_LA_LUNA_POOL.length, available: Math.max(0, EL_SOL_Y_LA_LUNA_POOL.length - hiddenCount) };
+      }
+
       const extraPools = {
         guadalupe_story_easy: GUADALUPE_STORY_EASY,
         guadalupe_story_hard: GUADALUPE_STORY_HARD,
@@ -5818,6 +5876,7 @@ mean/nice
       else if (moduleKey === 'honors_ordinal_numbers') for (const x of ORDINAL_POOL) if (!hidden[x.id]) ids.push(x.id);
       else if (moduleKey === 'honors_test1_review') for (const x of HONORS_PRETERITE_POOL.concat(HONORS_IMPERFECT_POOL, HONORS_TIME_WORDS, HONORS_CHOICE_POOL)) if (!hidden[x.id]) ids.push(x.id);
       else if (moduleKey === 'guadalupe_vocab') for (const x of GUADALUPE_VOCAB_POOL) if (!hidden[x.id]) ids.push(x.id);
+      else if (moduleKey === 'el_sol_y_la_luna_quiz') for (const x of EL_SOL_Y_LA_LUNA_POOL) if (!hidden[x.id]) ids.push(x.id);
       else if (moduleKey === 'guadalupe_story_easy') for (const x of GUADALUPE_STORY_EASY) if (!hidden[x.id]) ids.push(x.id);
       else if (moduleKey === 'guadalupe_story_hard') for (const x of GUADALUPE_STORY_HARD) if (!hidden[x.id]) ids.push(x.id);
       else if (moduleKey === 'irregular_preterite_group2') for (const x of GROUP2_ITEMS) if (!hidden[x.id]) ids.push(x.id);
@@ -6956,7 +7015,7 @@ mean/nice
     runAutomatedChecks(opts = {}) {
       const { startup = false } = opts;
       const results = [];
-      const requiredModules = ['days', 'months', 'seasons', 'time', 'colors', 'mayo_madness_1', 'mayo_madness_2', 'rapid_translations_2', 'rapid_regular_verbs', 'rapid_irregular_verbs', 'mayo_madness_3_rapid_translations', 'prices', 'weather', 'clothing', 'foods', 'present_progressive', 'ser_estar', 'gustar', 'dates', 'test_for_review', 'honors_ordinal_numbers', 'honors_test1_review', 'test2_review', 'guadalupe_vocab', 'guadalupe_story_easy', 'guadalupe_story_hard', 'irregular_preterite_group2', 'test3_review'];
+      const requiredModules = ['days', 'months', 'seasons', 'time', 'colors', 'mayo_madness_1', 'mayo_madness_2', 'rapid_translations_2', 'rapid_regular_verbs', 'rapid_irregular_verbs', 'mayo_madness_3_rapid_translations', 'prices', 'weather', 'clothing', 'foods', 'present_progressive', 'ser_estar', 'gustar', 'dates', 'test_for_review', 'honors_ordinal_numbers', 'honors_test1_review', 'test2_review', 'guadalupe_vocab', 'el_sol_y_la_luna_quiz', 'guadalupe_story_easy', 'guadalupe_story_hard', 'irregular_preterite_group2', 'test3_review'];
       const hasModules = requiredModules.every((key) => MODULES.some((m) => m.key === key) && modules[key]);
       results.push({ ok: hasModules, label: 'Expanded modules registered (including Mayo Madness parent submodules)' });
       const adapterState = { hidden: this.state.hiddenItems, recent: this.recentByModule, activeSession: this.activeSession, current: this.currentQuestion };
@@ -6978,8 +7037,10 @@ mean/nice
       results.push({ ok: !!test2Sample && TEST2_REGULAR.some((item) => item.answer === 'hablé') && TEST2_REGULAR.some((item) => item.answer === 'hablabais') && TEST2_REGULAR.some((item) => item.answer === 'comíamos') && TEST2_IRREGULARS.ser.yo === 'fui' && TEST2_IRREGULARS.hacer.él === 'hizo' && SUMMER_TIME_WORDS_POOL.some((item) => item.id === 'summer-time-1') && TEST2_SCENES.length === 16 && TEST2_SCENE_BATCHES.length === 29 && TEST2_SCENE_BATCHES.every((batch)=>batch.items.length===2||batch.items.length===3), label: 'Test 2 Review combines regular tenses, requested irregulars, time words, and 2–3-box Rogelio scenes' });
       results.push({ ok: GUADALUPE_VOCAB_POOL.length === 53 && new Set(GUADALUPE_VOCAB_POOL.map((item) => item.id)).size === 53 && GUADALUPE_VOCAB_POOL.every(item => GUADALUPE_SPANISH_DEFINITIONS[item.sp]), label: 'Guadalupe Vocab has 53 distinct stable cards with Spanish definitions' });
       results.push({ ok: GUADALUPE_STORY_EASY.length + GUADALUPE_STORY_HARD.length === 20 && Object.keys(GROUP2_FORMS).join(',') === 'tener,estar,dar,ver,poner,querer' && GROUP2_ITEMS.length === 36, label: 'Guadalupe comprehension has 20 questions and Group 2 covers all 36 forms' });
-      const newModuleKeys = ['guadalupe_story_easy','guadalupe_story_hard','irregular_preterite_group2','test3_review'];
-      results.push({ ok: newModuleKeys.every((key) => MODULES.some((module) => module.key === key) && !!modules[key] && !!this.$[`toggle_${key}`]), label: 'New Guadalupe and Test 3 modules have registry entries, generators, and visible settings controls' });
+      const newModuleKeys = ['guadalupe_story_easy','guadalupe_story_hard','irregular_preterite_group2','test3_review','el_sol_y_la_luna_quiz'];
+      results.push({ ok: newModuleKeys.every((key) => MODULES.some((module) => module.key === key) && !!modules[key] && !!this.$[`toggle_${key}`]), label: 'New Spanish 2 modules have registry entries, generators, and visible settings controls' });
+      const solLunaSample = modules.el_sol_y_la_luna_quiz.generateQuestion(this);
+      results.push({ ok: EL_SOL_Y_LA_LUNA_COMPREHENSION.length === 20 && EL_SOL_Y_LA_LUNA_VOCAB.length === 40 && EL_SOL_Y_LA_LUNA_POOL.length === 60 && new Set(EL_SOL_Y_LA_LUNA_POOL.map((item) => item.id)).size === 60 && EL_SOL_Y_LA_LUNA_POOL.every((item) => item.prompt && item.answer && item.distractors.length === 3 && new Set([item.answer,...item.distractors]).size === 4) && !!solLunaSample && EL_SOL_Y_LA_LUNA_POOL.some((item) => item.id === solLunaSample.id), label: 'El Sol y La Luna quiz has 20 comprehension and 40 vocabulary questions with stable IDs and distinct choices' });
       const storyQuestions = [...GUADALUPE_STORY_EASY, ...GUADALUPE_STORY_HARD];
       results.push({ ok: storyQuestions.every((item) => item.prompt && item.answer && item.distractors.length === 3 && new Set([item.answer,...item.distractors]).size === 4) && new Set(storyQuestions.map((item) => item.id)).size === 20, label: 'All 20 Spanish story questions have four distinct answer choices and stable IDs' });
       results.push({ ok: MODULES.find((m) => m.key === 'honors_ordinal_numbers')?.level === 2 && MODULES.find((m) => m.key === 'honors_test1_review')?.level === 2, label: 'Spanish 2 Honors modules are level 2 only' });
