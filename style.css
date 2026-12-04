@@ -836,7 +836,7 @@
     .analytics-card-sessions strong{color:#2563eb}
     .session-history-list{display:grid; gap:8px}
     .session-history-empty{margin:0; color:var(--muted); font-size:.86rem}
-    .session-history-row{display:flex; justify-content:space-between; align-items:center; gap:16px; padding:12px 14px; border:1px solid #e2e8f0; border-radius:14px; background:#fff; transition:transform .18s ease, box-shadow .18s ease}
+    .session-history-row{display:flex; width:100%; justify-content:space-between; align-items:center; gap:16px; padding:12px 14px; border:1px solid #e2e8f0; border-radius:14px; background:#fff; color:inherit; text-align:left; font:inherit; cursor:pointer; transition:transform .18s ease, box-shadow .18s ease}
     .session-history-row:hover{transform:translateY(-2px); box-shadow:0 8px 16px rgba(15,23,42,.07)}
     .session-history-main,.session-history-result{display:flex; flex-direction:column; gap:3px; min-width:0}
     .session-history-main strong{font-size:.9rem}

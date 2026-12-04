@@ -2676,6 +2676,7 @@ mean/nice
         numbersSequential: false,
         vocabMode: 'weighted',
         prioritizeWeakQuestions: true,
+        masterAfterTwoPerfect: false,
         firstRunSeen: false,
         showKeyHintStrip: false
       },
@@ -2690,6 +2691,7 @@ mean/nice
       analyticsVersion: ANALYTICS_VERSION,
       practiceSessions: [],
       activeSessionDrafts: {},
+      pausedPracticeSessions: [],
       lifetimeStats: { answered: 0, correct: 0, currentStreak: 0, bestStreak: 0 }
       ,lastLevel: 'spanish1'
       ,lastModule: null
@@ -2698,6 +2700,61 @@ mean/nice
 
   function isPlainObject(x) {
     return !!x && typeof x === 'object' && !Array.isArray(x);
+  }
+
+
+  function sanitizeSessionDraft(draft, classIdHint) {
+    if (!isPlainObject(draft) || !isPlainObject(draft.session) || !isPlainObject(draft.question)) return null;
+    const session = draft.session;
+    const question = draft.question;
+    const classId = ['spanish1a','spanish1b','spanish2'].includes(classIdHint) ? classIdHint : session.classId;
+    if (!['spanish1a','spanish1b','spanish2'].includes(classId) || !question.id || !question.module || !question.prompt) return null;
+    return {
+      session: {
+        id: String(session.id || '').slice(0, 80),
+        level: classId === 'spanish2' ? 'spanish2' : 'spanish1',
+        classId,
+        startedAt: String(session.startedAt || '').slice(0, 40),
+        answered: Math.max(0, Number(session.answered) || 0),
+        correct: Math.max(0, Number(session.correct) || 0),
+        incorrect: Math.max(0, Number(session.incorrect) || 0),
+        currentStreak: Math.max(0, Number(session.currentStreak) || 0),
+        bestStreak: Math.max(0, Number(session.bestStreak) || 0),
+        masteredItems: Array.isArray(session.masteredItems) ? session.masteredItems.map(x => String(x).slice(0, 160)).slice(0, 500) : [],
+        perfectByItem: isPlainObject(session.perfectByItem) ? Object.fromEntries(Object.entries(session.perfectByItem).slice(0, 500).map(([k,v]) => [String(k).slice(0,160), Math.max(0, Math.min(2, Number(v)||0))])) : {},
+        modules: Array.isArray(session.modules) ? session.modules.map(x => String(x).slice(0, 80)).slice(-30) : [],
+        sectionCounts: isPlainObject(session.sectionCounts) ? session.sectionCounts : {},
+        target: session.target != null && Number.isFinite(Number(session.target)) ? Number(session.target) : null
+      },
+      question: {
+        id: String(question.id).slice(0, 120), module: String(question.module).slice(0, 80),
+        mode: String(question.mode || 'text').slice(0, 20), prompt: String(question.prompt).slice(0, 6000),
+        expectedDisplay: String(question.expectedDisplay || '').slice(0, 1000),
+        acceptable: Array.isArray(question.acceptable) ? question.acceptable.map(x => String(x).slice(0, 1000)).slice(0, 40) : [],
+        options: Array.isArray(question.options) ? question.options.map(x => String(x).slice(0, 1000)).slice(0, 20) : [],
+        correctIndex: Number.isInteger(question.correctIndex) ? question.correctIndex : null,
+        explanation: String(question.explanation || '').slice(0, 3000),
+        hint: String(question.hint || '').slice(0, 1000),
+        answerVariants: Array.isArray(question.answerVariants) ? question.answerVariants.map(x => String(x).slice(0, 1000)).slice(0, 20) : [],
+        acceptableTime: Array.isArray(question.acceptableTime) ? question.acceptableTime.map(x => String(x).slice(0, 80)).slice(0, 40) : [],
+        studyMode: !!question.studyMode,
+        number: question.number != null && Number.isFinite(Number(question.number)) ? Number(question.number) : null,
+        requireAccentExact: !!question.requireAccentExact,
+        differentTarget: !!question.differentTarget,
+        targetAnswerNorm: String(question.targetAnswerNorm || '').slice(0, 1000),
+        targetAnswerDisplay: String(question.targetAnswerDisplay || '').slice(0, 1000),
+        studyItem: isPlainObject(question.studyItem) ? question.studyItem : null
+      },
+      answered: !!draft.answered,
+      lastAnswerCorrect: !!draft.lastAnswerCorrect,
+      questionHadWrong: !!draft.questionHadWrong,
+      sessionQuestionRecorded: !!draft.sessionQuestionRecorded,
+      soloMode: typeof draft.soloMode === 'string' ? draft.soloMode.slice(0, 80) : null,
+      savedAt: String(draft.savedAt || '').slice(0, 40),
+      inputValue: String(draft.inputValue || '').slice(0, 1000),
+      selectedOptionIndex: Number.isInteger(draft.selectedOptionIndex) ? draft.selectedOptionIndex : null,
+      activity: ['standard', 'flashcards', 'typing', 'multiple_choice', 'mix'].includes(draft.activity) ? draft.activity : 'standard'
+    };
   }
 
   function sanitizeState(raw) {
@@ -2737,6 +2794,7 @@ mean/nice
       if (typeof s.numbersSequential === 'boolean') out.settings.numbersSequential = s.numbersSequential;
       if (s.vocabMode === 'uniform' || s.vocabMode === 'weighted') out.settings.vocabMode = s.vocabMode;
       if (typeof s.prioritizeWeakQuestions === 'boolean') out.settings.prioritizeWeakQuestions = s.prioritizeWeakQuestions;
+      if (typeof s.masterAfterTwoPerfect === 'boolean') out.settings.masterAfterTwoPerfect = s.masterAfterTwoPerfect;
       if (s.testForReviewMode === 'easy' || s.testForReviewMode === 'hard') out.settings.testForReviewMode = s.testForReviewMode;
       if (typeof s.firstRunSeen === 'boolean') out.settings.firstRunSeen = s.firstRunSeen;
       if (typeof s.showKeyHintStrip === 'boolean') out.settings.showKeyHintStrip = s.showKeyHintStrip;
@@ -2817,56 +2875,15 @@ mean/nice
     if (isPlainObject(raw.activeSessionDrafts)) {
       out.activeSessionDrafts = {};
       for (const classId of ['spanish1a', 'spanish1b', 'spanish2']) {
-        const draft = raw.activeSessionDrafts[classId];
-        if (!isPlainObject(draft) || !isPlainObject(draft.session) || !isPlainObject(draft.question)) continue;
-        const session = draft.session;
-        const question = draft.question;
-        if (!question.id || !question.module || !question.prompt) continue;
-        out.activeSessionDrafts[classId] = {
-          session: {
-            id: String(session.id || '').slice(0, 80),
-            level: classId === 'spanish2' ? 'spanish2' : 'spanish1',
-            classId,
-            startedAt: String(session.startedAt || '').slice(0, 40),
-            answered: Math.max(0, Number(session.answered) || 0),
-            correct: Math.max(0, Number(session.correct) || 0),
-            incorrect: Math.max(0, Number(session.incorrect) || 0),
-            currentStreak: Math.max(0, Number(session.currentStreak) || 0),
-            bestStreak: Math.max(0, Number(session.bestStreak) || 0),
-            modules: Array.isArray(session.modules) ? session.modules.map(x => String(x).slice(0, 80)).slice(-30) : [],
-            sectionCounts: isPlainObject(session.sectionCounts) ? session.sectionCounts : {},
-            target: session.target != null && Number.isFinite(Number(session.target)) ? Number(session.target) : null
-          },
-          question: {
-            id: String(question.id).slice(0, 120), module: String(question.module).slice(0, 80),
-            mode: String(question.mode || 'text').slice(0, 20), prompt: String(question.prompt).slice(0, 6000),
-            expectedDisplay: String(question.expectedDisplay || '').slice(0, 1000),
-            acceptable: Array.isArray(question.acceptable) ? question.acceptable.map(x => String(x).slice(0, 1000)).slice(0, 40) : [],
-            options: Array.isArray(question.options) ? question.options.map(x => String(x).slice(0, 1000)).slice(0, 20) : [],
-            correctIndex: Number.isInteger(question.correctIndex) ? question.correctIndex : null,
-            explanation: String(question.explanation || '').slice(0, 3000),
-            hint: String(question.hint || '').slice(0, 1000),
-            answerVariants: Array.isArray(question.answerVariants) ? question.answerVariants.map(x => String(x).slice(0, 1000)).slice(0, 20) : [],
-            acceptableTime: Array.isArray(question.acceptableTime) ? question.acceptableTime.map(x => String(x).slice(0, 80)).slice(0, 40) : [],
-            studyMode: !!question.studyMode,
-            number: question.number != null && Number.isFinite(Number(question.number)) ? Number(question.number) : null,
-            requireAccentExact: !!question.requireAccentExact,
-            differentTarget: !!question.differentTarget,
-            targetAnswerNorm: String(question.targetAnswerNorm || '').slice(0, 1000),
-            targetAnswerDisplay: String(question.targetAnswerDisplay || '').slice(0, 1000),
-            studyItem: isPlainObject(question.studyItem) ? question.studyItem : null
-          },
-          answered: !!draft.answered,
-          lastAnswerCorrect: !!draft.lastAnswerCorrect,
-          questionHadWrong: !!draft.questionHadWrong,
-          sessionQuestionRecorded: !!draft.sessionQuestionRecorded,
-          soloMode: typeof draft.soloMode === 'string' ? draft.soloMode.slice(0, 80) : null,
-          savedAt: String(draft.savedAt || '').slice(0, 40),
-          inputValue: String(draft.inputValue || '').slice(0, 1000),
-          selectedOptionIndex: Number.isInteger(draft.selectedOptionIndex) ? draft.selectedOptionIndex : null,
-          activity: ['standard', 'flashcards', 'typing', 'multiple_choice', 'mix'].includes(draft.activity) ? draft.activity : 'standard'
-        };
+        const draft = sanitizeSessionDraft(raw.activeSessionDrafts[classId], classId);
+        if (draft) out.activeSessionDrafts[classId] = draft;
       }
+    }
+    if (Array.isArray(raw.pausedPracticeSessions)) {
+      out.pausedPracticeSessions = raw.pausedPracticeSessions
+        .map(draft => sanitizeSessionDraft(draft, draft?.session?.classId))
+        .filter(Boolean)
+        .slice(-20);
     }
     if (Number(raw.analyticsVersion) === ANALYTICS_VERSION && isPlainObject(raw.lifetimeStats)) {
       out.lifetimeStats = {
@@ -3083,14 +3100,14 @@ mean/nice
     ['¿Qué es Teotihuacán?', 'La ciudad donde se reunieron los dioses.', ['Un templo junto al mar.', 'El hogar de Nanahuatzin.', 'Una montaña donde vivía el conejo.']],
     ['¿Cuál fue la gran tarea de los dioses?', 'Dar luz al mundo.', ['Construir una ciudad.', 'Encontrar un conejo.', 'Elegir al dios más rico.']],
     ['¿Quiénes son los dos personajes principales?', 'Tecuciztécatl y Nanahuatzin.', ['Quetzalcóatl y Tezcatlipoca.', 'El Sol y el conejo.', 'Dos dioses jóvenes sin nombre.'], ['Tecu y Nano.', 'Nano y Tecu.', 'Tecu y Nanahuatzin.', 'Tecuciztécatl y Nano.']],
-    ['¿Quién entró en la hoguera primero?', 'Nanahuatzin.', ['Tecuciztécatl.', 'El dios del conejo.', 'Los dos entraron al mismo tiempo.'], ['Nano.']],
-    ['¿Quién entró en la hoguera segundo?', 'Tecuciztécatl.', ['Nanahuatzin.', 'El dios más viejo.', 'Ningún otro dios entró.'], ['Tecu.']],
-    ['¿Quién era el viejito humilde?', 'Nanahuatzin.', ['Tecuciztécatl.', 'El dios que lanzó el conejo.', 'El dios del fuego.'], ['Nano.']],
-    ['¿Quién era el dios arrogante que se burlaba de otros?', 'Tecuciztécatl.', ['Nanahuatzin.', 'El dios del conejo.', 'Un joven de Teotihuacán.'], ['Tecu.']],
-    ['¿Quién dijo primero que estaba dispuesto a echarse al fuego?', 'Tecuciztécatl.', ['Nanahuatzin.', 'El dios del Sol.', 'Todos los dioses a la vez.'], ['Tecu.']],
-    ['¿Quién entró en la hoguera después de intentarlo cuatro veces?', 'Tecuciztécatl.', ['Nanahuatzin.', 'El dios que lanzó el conejo.', 'Ninguno de los dos.'], ['Tecu.']],
+    ['¿Quién entró en la hoguera primero?', 'Nanahuatzin.', ['Tecuciztécatl.', 'El dios del conejo.', 'Los dos entraron al mismo tiempo.'], ['Nano.', 'Nano', 'Nanahuatzin']],
+    ['¿Quién entró en la hoguera segundo?', 'Tecuciztécatl.', ['Nanahuatzin.', 'El dios más viejo.', 'Ningún otro dios entró.'], ['Tecu.', 'Tecu', 'Tecuciztecatl']],
+    ['¿Quién era el viejito humilde?', 'Nanahuatzin.', ['Tecuciztécatl.', 'El dios que lanzó el conejo.', 'El dios del fuego.'], ['Nano.', 'Nano', 'Nanahuatzin']],
+    ['¿Quién era el dios arrogante que se burlaba de otros?', 'Tecuciztécatl.', ['Nanahuatzin.', 'El dios del conejo.', 'Un joven de Teotihuacán.'], ['Tecu.', 'Tecu', 'Tecuciztecatl']],
+    ['¿Quién dijo primero que estaba dispuesto a echarse al fuego?', 'Tecuciztécatl.', ['Nanahuatzin.', 'El dios del Sol.', 'Todos los dioses a la vez.'], ['Tecu.', 'Tecu', 'Tecuciztecatl']],
+    ['¿Quién entró en la hoguera después de intentarlo cuatro veces?', 'Tecuciztécatl.', ['Nanahuatzin.', 'El dios que lanzó el conejo.', 'Ninguno de los dos.'], ['Tecu.', 'Tecu', 'Tecuciztecatl']],
     ['¿Qué pasó cuando Nanahuatzin entró en la hoguera?', 'Se convirtió en el Sol.', ['Se convirtió en la Luna.', 'La hoguera se apagó.', 'Se convirtió en un conejo.']],
-    ['¿Qué dios es representado por la Luna?', 'Tecuciztécatl.', ['Nanahuatzin.', 'El dios del fuego.', 'El dios que organizó la ceremonia.'], ['Tecu.']],
+    ['¿Qué dios es representado por la Luna?', 'Tecuciztécatl.', ['Nanahuatzin.', 'El dios del fuego.', 'El dios que organizó la ceremonia.'], ['Tecu.', 'Tecu', 'Tecuciztecatl']],
     ['¿Por qué un dios lanzó un conejo hacia la Luna?', 'Para hacerla menos brillante que el Sol.', ['Para ayudarla a entrar en la hoguera.', 'Para convertirla en el Sol.', 'Para alimentar a los dioses.']],
     ['¿Qué quedó visible en la Luna después de que lanzaron el conejo?', 'Las huellas del conejo.', ['Una hoguera.', 'La ciudad de Teotihuacán.', 'Las manos de Nanahuatzin.']],
     ['¿Por qué no querían dos luces iguales?', 'El Sol y la Luna debían tener diferente brillo.', ['Los dioses necesitaban cuatro luces.', 'La Luna tenía que desaparecer.', 'La hoguera no podía producir luz.']],
@@ -3103,30 +3120,23 @@ mean/nice
   ].map(([prompt, answer, distractors, acceptedAnswers = []], index) => ({ id: `sol-luna-comp-${String(index + 1).padStart(2, '0')}`, prompt, answer, distractors, acceptedAnswers, category: 'comprehension' }));
 
   const EL_SOL_Y_LA_LUNA_VOCAB = [
-    ['la hoguera', 'bonfire'], ['el fuego', 'fire'], ['dar luz', 'to give light'], ['el dios', 'god'], ['celestial', 'celestial; heavenly'],
-    ['las huellas', 'footprints; tracks'], ['el cuerpo', 'body'], ['ofrecer', 'to offer'], ['atreverse', 'to dare'], ['tan valiente como', 'as brave as'],
-    ['burlarse de', 'to make fun of'], ['la mano', 'hand'], ['gritar', 'to shout; to yell'], ['pedir', 'to ask for'], ['quedar', 'to remain; to be left'],
-    ['ponerse', 'to become; to put on'], ['el algodón', 'cotton'], ['el oro', 'gold'], ['la plata', 'silver'], ['acercarse', 'to approach; to come closer'],
-    ['encender', 'to light; to ignite'], ['retirarse', 'to withdraw; to back away'], ['tratar de entrar', 'to try to enter'], ['acostarse', 'to lie down'],
-    ['tener vergüenza', 'to feel ashamed'], ['esperar', 'to wait; to hope'], ['obscurecer', 'to darken'], ['agarrar', 'to grab'], ['el conejo', 'rabbit'],
-    ['arrojar', 'to throw; to hurl'], ['pegar', 'to hit; to stick'], ['fijarse en', 'to notice; to pay attention to'], ['felicitar', 'to congratulate'],
-    ['los jóvenes', 'young people'], ['los viejitos', 'the elderly people'], ['discutir', 'to discuss; to argue'], ['entre sí', 'among themselves'],
-    ['lo que', 'what; that which'], ['tranquilamente', 'calmly'], ['costar la vida', 'to cost one’s life'],
-    ['un salón', 'hall; room'], ['un zorro', 'fox'], ['echarse', 'to throw oneself; to jump into'], ['había', 'there was; there were'], ['hubo', 'there was; there were (completed event)'],
-    ['habría', 'there would be'], ['dijeron', 'they said'], ['quisieron', 'they wanted; they tried'], ['se había levantado', 'had gotten up'], ['pide', 'asks for'], ['pidió', 'asked for'],
-    ['pida', 'that someone ask for'], ['pidiera', 'asked for; were to ask for'], ['pidiendo', 'asking for'], ['queda', 'remains; is left'], ['dadas', 'given'], ['se pusieron', 'they put on; they became'],
-    ['mayores', 'older; bigger'], ['menores', 'younger; smaller'], ['se acercó', 'approached; came closer'], ['se retiró', 'withdrew; backed away'], ['hacia', 'toward'],
-    ['se acostó', 'lay down; went to bed'], ['tocarle a uno', 'to be someone’s turn'], ['no había fuego', 'there was no fire'], ['las luces', 'the lights'], ['el conejito', 'little rabbit'],
-    ['la liebre', 'hare'], ['tirar', 'to throw'], ['lanzar', 'to launch; to throw'], ['aventar', 'to toss; to throw'], ['pegándole', 'hitting it; sticking to it'], ['se fija', 'notices; pays attention'],
-    ['las luces celestiales', 'the celestial lights'], ['la luna', 'the moon'], ['el sol', 'the sun'], ['dar', 'to give'], ['tocar', 'to touch'],
-    ['ofrezco', 'I offer'], ['-ito/-ita', 'diminutive ending meaning little or small'], ['el viejito', 'little old man'], ['se pusieron a', 'they began to; they set about'],
-    ['trató de entrar', 'tried to enter'], ['le tocó a Tecuciztécatl', 'it was Tecuciztecatl’s turn'], ['tenía vergüenza', 'was ashamed'], ['esperaron', 'they waited'],
-    ['agarró', 'grabbed'], ['arrojó', 'threw'], ['hablaron entre sí', 'they talked among themselves'], ['se echó al fuego', 'jumped into the fire'], ['dispuesto', 'willing; ready'], ['-mente', 'adverb ending meaning -ly']
-  ].map(([term, answer], index, all) => {
+    ['el cuerpo', 'body'], ['celestial', 'celestial; heavenly'], ['las huellas', 'footprints; tracks'], ['un salón', 'a hall; a room'], ['un zorro', 'a fox'],
+    ['dar luz', 'to give light'], ['costar la vida', 'to cost a life'], ['echarse', 'to throw oneself; to jump in'], ['la hoguera', 'bonfire'], ['los jóvenes', 'young people'],
+    ['el dios', 'god'], ['felicitar', 'to congratulate'], ['había', 'there was; there were (imperfect)'], ['hubo', 'there was; there were (preterite event)'], ['habría', 'there would be (conditional)'],
+    ['burlarse', 'to make fun of someone'], ['tan valiente como', 'as brave as'], ['atreverse', 'to dare'], ['ofrecer', 'to offer; yo ofrezco = I offer', ['ofrecer', 'yo ofrezco', 'ofrezco']], ['discutir', 'to discuss; to argue'],
+    ['entre sí', 'among themselves'], ['dijeron', 'they said (ellos/ellas, preterite)', ['dijeron']], ['quisieron', 'they wanted (ellos/ellas, preterite)', ['quisieron']], ['se había levantado', 'he/she had gotten up (past perfect)', ['se había levantado']], ['los viejitos', 'the little old people; the elderly'],
+    ['gritar', 'to shout; to yell'], ['pedir', 'to ask for; él/ella pide (present), él/ella pidió (preterite), que él/ella pida (present subjunctive), si él/ella pidiera (imperfect subjunctive), pidiendo (gerund)', ['pedir', 'pide', 'pidió', 'pida', 'pidiera', 'pidiendo']], ['la mano', 'hand'], ['lo que', 'what; that which'], ['quedar', 'to remain; to be left; queda = it remains (present)', ['quedar', 'queda']],
+    ['dar', 'to give; dadas = given (feminine plural)', ['dar', 'dadas']], ['ponerse', 'to put on; to become; se pusieron = they put on/became (preterite)', ['ponerse', 'se pusieron', 'se pusieron a']], ['mayores', 'older; bigger'], ['menores', 'younger; smaller'], ['el algodón', 'cotton'],
+    ['el oro', 'gold'], ['la plata', 'silver'], ['el fuego', 'fire'], ['acercarse', 'to approach; se acercó = he/she approached (preterite)', ['acercarse', 'se acercó']], ['encender', 'to light; to ignite'],
+    ['retirarse', 'to withdraw; se retiró = he/she withdrew (preterite)', ['retirarse', 'se retiró']], ['tratar de entrar', 'to try to enter; trató de entrar = he/she tried (preterite)', ['tratar de entrar', 'trató de entrar']], ['hacia', 'toward'], ['acostarse', 'to lie down; se acostó = he/she lay down (preterite)', ['acostarse', 'se acostó']],
+    ['tranquilamente', 'calmly; in a calm manner'], ['tocarle a uno', 'for it to be someone’s turn; le tocó a Tecuciztécatl = it was Tecu’s turn', ['tocarle a uno', 'le tocó a Tecuciztécatl']], ['tener vergüenza', 'to feel ashamed; tenía vergüenza = he/she felt ashamed (imperfect)', ['tener vergüenza', 'tenía vergüenza']], ['esperar', 'to wait; esperaron = they waited (preterite)', ['esperar', 'esperaron']], ['no había fuego', 'there was no fire (imperfect)'],
+    ['las luces', 'the lights'], ['obscurecer', 'to darken'], ['agarrar', 'to grab; agarró = he/she grabbed (preterite)', ['agarrar', 'agarró']], ['un conejo', 'a rabbit; conejito = little rabbit; liebre = hare', ['un conejo', 'conejo', 'un conejito', 'conejito', 'una liebre', 'liebre']], ['arrojar', 'to throw; arrojó = he/she threw (preterite)', ['arrojar', 'arrojó']],
+    ['tirar', 'to throw; listed synonyms lanzar and aventar', ['tirar', 'lanzar', 'aventar']], ['pegar', 'to hit/stick; pegándole = hitting/sticking it (gerund)', ['pegar', 'pegándole']], ['fijarse', 'to notice; se fija = he/she notices (present)', ['fijarse', 'se fija']]
+  ].map(([term, answer, forms = [term]], index, all) => {
     const wrong = all.filter(([spanish]) => spanish !== term).map(([spanish]) => spanish);
     const offset = (index * 7) % wrong.length;
-    const acceptedAnswers = [term, term.replace(/^(?:el|la|los|las|un|una|unos|unas)\s+/i, ''), ...(term === '-ito/-ita' ? ['-ito', '-ita', 'ito', 'ita'] : [])];
-    return { id: `sol-luna-vocab-es-${String(index + 1).padStart(2, '0')}`, prompt: `Translate into Spanish: <strong>${answer}</strong>`, answer: term, acceptedAnswers: [...new Set(acceptedAnswers)], distractors: [wrong[offset], wrong[(offset + 1) % wrong.length], wrong[(offset + 2) % wrong.length]], category: 'vocabulary' };
+    const acceptedAnswers = [...new Set([term, ...forms, ...(['el cuerpo','un salón','un zorro','la hoguera','el dios','la mano','el algodón','el oro','la plata','el fuego','un conejo','los jóvenes','los viejitos','las luces'].includes(term) ? [term.replace(/^(?:el|la|los|las|un|una)\s+/i, '')] : [])])];
+    return { id: `sol-luna-vocab-es-${String(index + 1).padStart(2, '0')}`, prompt: `Translate into Spanish: <strong>${answer}</strong>`, answer: term, acceptedAnswers, distractors: [wrong[offset], wrong[(offset + 1) % wrong.length], wrong[(offset + 2) % wrong.length]], category: 'vocabulary' };
   });
   const EL_SOL_Y_LA_LUNA_POOL = [...EL_SOL_Y_LA_LUNA_COMPREHENSION, ...EL_SOL_Y_LA_LUNA_VOCAB];
   function getElSolYLunaPool(mode = 'mixed') {
@@ -4540,6 +4550,7 @@ mean/nice
         practiceMixRange: $('practiceMixRange'),
         practiceMixValue: $('practiceMixValue'),
         prioritizeWeakQuestions: $('prioritizeWeakQuestions'),
+        masterAfterTwoPerfect: $('masterAfterTwoPerfect'),
         newModulesMode_spelling: $('newModulesMode_spelling'),
         newModulesMode_mixed: $('newModulesMode_mixed'),
         toggleKeyHintStrip: $('toggleKeyHintStrip'),
@@ -4892,6 +4903,10 @@ mean/nice
         this.state.settings.prioritizeWeakQuestions = this.$.prioritizeWeakQuestions.checked;
         this.saveSoon();
       });
+      this.$.masterAfterTwoPerfect?.addEventListener('change', () => {
+        this.state.settings.masterAfterTwoPerfect = this.$.masterAfterTwoPerfect.checked;
+        this.saveSoon();
+      });
       const newModulesModeRadios = [this.$.newModulesMode_spelling, this.$.newModulesMode_mixed];
       for (const r of newModulesModeRadios) {
         if (!r) continue;
@@ -5058,6 +5073,7 @@ mean/nice
       if (this.state.settings.vocabMode === 'uniform') this.$.vocab_uniform.checked = true;
       else this.$.vocab_weighted.checked = true;
       this.$.prioritizeWeakQuestions.checked = this.state.settings.prioritizeWeakQuestions !== false;
+      if (this.$.masterAfterTwoPerfect) this.$.masterAfterTwoPerfect.checked = !!this.state.settings.masterAfterTwoPerfect;
 
       this.$.practiceMixRange.value = String(this.state.moduleChoices.practiceMix ?? 50);
       this.$.practiceMixValue.textContent = String(this.state.moduleChoices.practiceMix ?? 50);
@@ -5631,7 +5647,6 @@ mean/nice
     },
 
     enterPractice() {
-      if (this.resumeSavedPracticeSession()) return;
       // Don't start a session that cannot produce a question. Adapters can
       // filter unavailable modules or modules whose questions are hidden.
       const enabledModules = this.getEnabledModules();
@@ -5716,8 +5731,8 @@ mean/nice
         ? (enabledSummerModules.length ? 'Continue Spanish 2 Honors →' : 'Enable Spanish 2 Honors modules')
         : 'Continue Spanish 1B →';
       this.$.enterPracticeBtn.setAttribute('aria-label', spanish2
-        ? (enabledSummerModules.length ? 'Enter Spanish 2 Honors' : 'Enable Spanish 2 Honors modules')
-        : spanish1a ? 'Modules coming soon for Spanish 1A' : 'Continue Spanish 1B');
+        ? (enabledSummerModules.length ? 'Start Spanish 2 Honors practice' : 'Enable Spanish 2 Honors modules')
+        : spanish1a ? 'Modules coming soon for Spanish 1A' : 'Start Spanish 1B practice');
       if (this.$.spanish2ModuleSummary) {
         this.$.spanish2ModuleSummary.textContent = enabledSummerModules.length
           ? enabledSummerModules.map(m => m.name).join(', ')
@@ -5747,6 +5762,10 @@ mean/nice
     },
 
     startPracticeSession() {
+      const classId = this.currentClass || 'spanish1b';
+      const priorDraft = this.state.activeSessionDrafts?.[classId];
+      if (priorDraft) this.archiveSessionDraft(priorDraft);
+      if (this.state.activeSessionDrafts) delete this.state.activeSessionDrafts[classId];
       this.activeSession = {
         id: `session-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         level: this.currentLevel === 'spanish2' ? 'spanish2' : 'spanish1',
@@ -5757,6 +5776,8 @@ mean/nice
         incorrect: 0,
         currentStreak: 0,
         bestStreak: 0,
+        masteredItems: new Set(),
+        perfectByItem: {},
         modules: new Set(),
         sectionCounts: { preterite: 0, imperfect: 0, vocabulary: 0, translation: 0, choice: 0 },
         target: this.getSessionTarget()
@@ -5779,6 +5800,7 @@ mean/nice
           id: session.id, level: session.level, classId: session.classId, startedAt: session.startedAt,
           answered: session.answered, correct: session.correct, incorrect: session.incorrect,
           currentStreak: session.currentStreak, bestStreak: session.bestStreak,
+          masteredItems: [...(session.masteredItems || [])], perfectByItem: session.perfectByItem || {},
           modules: [...(session.modules || [])], sectionCounts: session.sectionCounts || {}, target: session.target
         },
         question: {
@@ -5806,11 +5828,23 @@ mean/nice
       return draft;
     },
 
-    resumeSavedPracticeSession() {
+    archiveSessionDraft(draft) {
+      if (!draft?.session?.id) return;
+      this.state.pausedPracticeSessions ||= [];
+      this.state.pausedPracticeSessions = this.state.pausedPracticeSessions.filter(item => item?.session?.id !== draft.session.id);
+      this.state.pausedPracticeSessions.push(draft);
+      this.state.pausedPracticeSessions = this.state.pausedPracticeSessions.slice(-30);
+    },
+
+    resumeSavedPracticeSession(sessionId) {
       const classId = this.currentClass || 'spanish1b';
-      const draft = this.state.activeSessionDrafts?.[classId];
+      const draft = this.state.pausedPracticeSessions?.find(item => item?.session?.id === sessionId)
+        || (this.state.activeSessionDrafts?.[classId]?.session?.id === sessionId ? this.state.activeSessionDrafts[classId] : null);
       if (!draft?.question || !draft?.session || !modules[draft.question.module]) return false;
-      this.activeSession = { ...draft.session, modules: new Set(draft.session.modules || []) };
+      this.state.pausedPracticeSessions = (this.state.pausedPracticeSessions || []).filter(item => item?.session?.id !== sessionId);
+      this.state.activeSessionDrafts ||= {};
+      this.state.activeSessionDrafts[classId] = draft;
+      this.activeSession = { ...draft.session, modules: new Set(draft.session.modules || []), masteredItems: new Set(draft.session.masteredItems || []), perfectByItem: { ...(draft.session.perfectByItem || {}) } };
       this.soloMode = draft.soloMode && this.isModulePracticeEnabled(draft.soloMode) ? draft.soloMode : null;
       this.currentQuestion = {
         ...draft.question,
@@ -5857,7 +5891,9 @@ mean/nice
 
     pausePracticeSession() {
       if (this.activeSession) {
-        this.syncActiveSessionDraft();
+        const draft = this.syncActiveSessionDraft();
+        this.archiveSessionDraft(draft);
+        delete this.state.activeSessionDrafts?.[this.activeSession.classId || this.currentClass || 'spanish1b'];
         saveState(this.state);
       }
       this.activeSession = null;
@@ -5928,9 +5964,11 @@ mean/nice
     finishPracticeSession() {
       if (!this.activeSession) return;
       const session = this.activeSession;
+      const finalDraft = this.syncActiveSessionDraft();
+      if (finalDraft) this.archiveSessionDraft(finalDraft);
       const endedAt = new Date();
       const startedAt = new Date(session.startedAt);
-      this.state.practiceSessions.push({
+      const completed = {
         id: session.id,
         level: session.level,
         classId: session.classId || (session.level==='spanish2'?'spanish2':'spanish1b'),
@@ -5942,7 +5980,9 @@ mean/nice
         incorrect: session.incorrect,
         bestStreak: session.bestStreak,
         modules: Array.from(session.modules)
-      });
+      };
+      this.state.practiceSessions = (this.state.practiceSessions || []).filter(item => item.id !== completed.id);
+      this.state.practiceSessions.push(completed);
       this.state.practiceSessions = this.state.practiceSessions.slice(-50);
       delete this.state.activeSessionDrafts?.[session.classId || this.currentClass || 'spanish1b'];
       this.activeSession = null;
@@ -5985,18 +6025,37 @@ mean/nice
       const empty = this.$?.sessionHistoryEmpty;
       if (!list || !empty || !this.state) return;
       list.innerHTML = '';
-      const sessions = [...(this.state.practiceSessions || [])].filter(session=>session.classId===(this.currentClass||'spanish1b')).reverse();
-      empty.style.display = sessions.length ? 'none' : '';
-      for (const session of sessions) {
-        const row = document.createElement('article');
-        row.className = 'session-history-row';
-        const date = new Date(session.endedAt || session.startedAt);
+      const classId = this.currentClass || 'spanish1b';
+      const completed = [...(this.state.practiceSessions || [])].filter(session=>session.classId===classId).reverse();
+      const drafts = [...(this.state.pausedPracticeSessions || [])].filter(draft=>draft?.session?.classId===classId).reverse();
+      const activeDraft = this.state.activeSessionDrafts?.[classId];
+      if (activeDraft?.session?.id && !drafts.some(draft=>draft.session.id===activeDraft.session.id)) drafts.unshift(activeDraft);
+      const draftById = new Map(drafts.map(draft=>[draft.session.id,draft]));
+      const rows = [...drafts.map(draft=>({draft,session:completed.find(item=>item.id===draft.session.id)||null})), ...completed.filter(item=>!draftById.has(item.id)).map(session=>({session,draft:null}))];
+      empty.style.display = rows.length ? 'none' : '';
+      for (const {session,draft} of rows) {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'session-history-row session-history-resume';
+        const summary = session || draft.session;
+        const date = new Date(session?.endedAt || draft?.savedAt || summary.startedAt);
         const dateLabel = Number.isNaN(date.getTime()) ? 'Practice session' : date.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
-        const levelLabel = session.classId === 'spanish1a' ? 'Spanish 1A' : (session.classId === 'spanish1b' || session.level !== 'spanish2') ? 'Spanish 1B' : 'Spanish 2 · Honors';
-        const modules = session.modules?.length ? session.modules.join(', ') : 'All enabled modules';
-        row.innerHTML = `<div class="session-history-main"><strong>${levelLabel}</strong><small>${dateLabel}</small><small>${modules}</small></div><div class="session-history-result"><strong>${this.formatPercent(session.correct, session.answered)}</strong><small>${session.correct} correct · ${session.incorrect} incorrect · ${session.answered} answered</small></div>`;
+        const levelLabel = summary.classId === 'spanish1a' ? 'Spanish 1A' : (summary.classId === 'spanish1b' || summary.level !== 'spanish2') ? 'Spanish 1B' : 'Spanish 2 · Honors';
+        const modulesUsed = summary.modules?.length ? summary.modules.join(', ') : 'All enabled modules';
+        const action = draft ? (session ? 'Reopen completed session' : 'Resume saved session') : 'Open session summary';
+        row.innerHTML = `<span class="session-history-main"><strong>${levelLabel}</strong><small>${dateLabel} · ${action}</small><small>${modulesUsed}</small></span><span class="session-history-result"><strong>${this.formatPercent(summary.correct, summary.answered)}</strong><small>${summary.correct} correct · ${summary.incorrect} incorrect · ${summary.answered} answered</small></span>`;
+        row.addEventListener('click', () => {
+          if (draft) this.resumeSavedPracticeSession(summary.id);
+          else this.reopenCompletedSession(summary.id);
+        });
         list.appendChild(row);
       }
+    },
+
+    reopenCompletedSession(sessionId) {
+      const session = (this.state.practiceSessions || []).find(item=>item.id===sessionId && item.classId===(this.currentClass||'spanish1b'));
+      if (!session) return;
+      this.showToast?.(`${session.correct} correct · ${session.incorrect} incorrect · ${session.answered} answered`);
     },
 
     returnHome() {
@@ -6016,16 +6075,13 @@ mean/nice
         .map(m => m.name);
       this.$.homeModuleSummary.textContent = names.length ? names.join(', ') : 'No modules selected yet';
       const classId = this.currentClass || (this.currentLevel === 'spanish2' ? 'spanish2' : 'spanish1b');
-      const draft = this.state.activeSessionDrafts?.[classId];
-      if (this.$.resumeSessionNote) {
-        this.$.resumeSessionNote.hidden = !draft;
-        this.$.resumeSessionNote.textContent = draft ? `Saved on this device · ${draft.session.answered} answers so far` : '';
+      const label = classId === 'spanish2' ? 'Spanish 2 Honors' : classId === 'spanish1a' ? 'Spanish 1A' : 'Spanish 1B';
+      if (this.$.enterPracticeBtn && classId !== 'spanish1a') {
+        this.$.enterPracticeBtn.innerHTML = `Start ${label} practice <span aria-hidden="true">→</span>`;
       }
-      if (draft && this.$.enterPracticeBtn) {
-        const label = classId === 'spanish2' ? 'Spanish 2 Honors' : classId === 'spanish1a' ? 'Spanish 1A' : 'Spanish 1B';
-        this.$.enterPracticeBtn.innerHTML = `Resume ${label} session <span aria-hidden="true">→</span>`;
-      } else if (this.$.enterPracticeBtn && classId !== 'spanish1a') {
-        this.$.enterPracticeBtn.innerHTML = `Continue ${classId === 'spanish2' ? 'Spanish 2 Honors' : 'Spanish 1B'} <span aria-hidden="true">→</span>`;
+      if (this.$.resumeSessionNote) {
+        this.$.resumeSessionNote.hidden = false;
+        this.$.resumeSessionNote.textContent = 'Start a new session here. Resume a saved one from History below.';
       }
     },
 
@@ -6230,6 +6286,13 @@ mean/nice
         q = this.generateQuestion(moduleKey);
         if (q) break;
 
+        if (this.moduleExhaustedByMastery(moduleKey)) {
+          enabled = enabled.filter(key => key !== moduleKey);
+          if (!enabled.length) { this.finishPracticeSession(); return; }
+          moduleKey = this.chooseModule(enabled);
+          continue;
+        }
+
         // auto-disable and try a different module
         this.state.settings.modulesEnabled[moduleKey] = false;
         this.saveSoon();
@@ -6282,14 +6345,34 @@ mean/nice
 
     generateQuestion(moduleKey) {
       let question = null;
-      if (moduleKey === 'numbers') question = this.generateNumbersQuestion();
-      else if (moduleKey === 'vocab') question = this.generateVocabQuestion();
-      else if (moduleKey === 'commands') question = this.generateCommandQuestion();
-      else if (moduleKey === 'reflexive') question = this.generateReflexiveQuestion();
-      else if (moduleKey === 'tenses') question = this.generateTensesQuestion();
-      else if (modules[moduleKey] && typeof modules[moduleKey].generateQuestion === 'function') question = modules[moduleKey].generateQuestion(this);
+      const tempHidden = [];
+      if (this.state.settings.masterAfterTwoPerfect && this.activeSession?.masteredItems?.size) {
+        this.state.hiddenItems ||= {};
+        for (const id of this.activeSession.masteredItems) if (!this.state.hiddenItems[id]) { this.state.hiddenItems[id] = true; tempHidden.push(id); }
+      }
+      try {
+        if (moduleKey === 'numbers') question = this.generateNumbersQuestion();
+        else if (moduleKey === 'vocab') question = this.generateVocabQuestion();
+        else if (moduleKey === 'commands') question = this.generateCommandQuestion();
+        else if (moduleKey === 'reflexive') question = this.generateReflexiveQuestion();
+        else if (moduleKey === 'tenses') question = this.generateTensesQuestion();
+        else if (modules[moduleKey] && typeof modules[moduleKey].generateQuestion === 'function') question = modules[moduleKey].generateQuestion(this);
+      } finally {
+        for (const id of tempHidden) delete this.state.hiddenItems[id];
+      }
       if (!question) return null;
       return this.toStudyContentItem(moduleKey, question);
+    },
+
+    moduleExhaustedByMastery(moduleKey) {
+      if (!this.state.settings.masterAfterTwoPerfect || !this.activeSession?.masteredItems?.size) return false;
+      const tempHidden = [];
+      this.state.hiddenItems ||= {};
+      for (const id of this.activeSession.masteredItems) if (!this.state.hiddenItems[id]) { this.state.hiddenItems[id] = true; tempHidden.push(id); }
+      let available = 0;
+      try { available = this.getModuleCounts(moduleKey)?.available ?? 0; }
+      finally { for (const id of tempHidden) delete this.state.hiddenItems[id]; }
+      return available === 0;
     },
 
     // Every legacy generator is adapted at this boundary to the same reusable
@@ -6306,6 +6389,10 @@ mean/nice
           : q.expectedDisplay ?? q.answer ?? q.sp ?? '';
       const rawAccepted = q.acceptable instanceof Set ? [...q.acceptable] : Array.isArray(q.acceptable) ? q.acceptable : [];
       const acceptedAnswers = [...new Set([answer, ...rawAccepted, ...(q.acceptedAnswers || []), ...(q.accepted_answers || []), ...(q.answerVariants || [])].map(clean).filter(Boolean))];
+      // The legacy typed grader reads `acceptable`, while the new activity
+      // modes read `studyItem.acceptedAnswers`. Keep both paths in sync.
+      q.acceptedAnswers = acceptedAnswers;
+      q.acceptable = new Set(acceptedAnswers);
       const prompt = String(q.prompt || q.question || q.en || (moduleKey === 'numbers' && Number.isFinite(q.number) ? `Write <strong>${q.number}</strong> in Spanish.` : ''));
       const idSource = `${moduleKey}|${clean(prompt)}|${clean(answer)}`;
       let hash = 2166136261;
@@ -6877,6 +6964,7 @@ mean/nice
       }
 
       let correct = false;
+      let perfect = false;
 
       if (q.mode === 'mcq') {
         const selected = this.$.mcqList.querySelector('input[type="radio"]:checked');
@@ -6886,6 +6974,7 @@ mean/nice
         }
         const idx = parseInt(selected.value, 10);
         correct = (idx === q.correctIndex);
+        perfect = correct;
 
         const correctText = q.options[q.correctIndex];
 
@@ -6917,6 +7006,11 @@ mean/nice
             || lenientSpellingMatch(user, acceptedAnswers)
             || (q.module === 'el_sol_y_la_luna_quiz' && q.id?.startsWith('sol-luna-vocab-') && lenientSolLunaVocabMatch(user, acceptedAnswers));
         }
+        const perfectNorm = value => cleanText(value).toLocaleLowerCase().normalize('NFC').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+        const source = q.__claroBase || q;
+        const sourceAcceptable = source.acceptable instanceof Set ? [...source.acceptable] : Array.isArray(source.acceptable) ? source.acceptable : [];
+        const exactAnswers = [...sourceAcceptable, ...(source.acceptedAnswers || []), ...(source.answerVariants || []), ...(q.studyItem?.acceptedAnswers || []), q.studyItem?.answer, source.expectedDisplay].filter(Boolean);
+        perfect = correct && exactAnswers.some(answer => perfectNorm(answer) === perfectNorm(user));
 
         const validAnswer = correct && q.acceptable && q.acceptable.has(userNorm);
         const targetMissed = validAnswer && q.targetAnswerNorm && userNorm !== q.targetAnswerNorm;
@@ -6937,6 +7031,7 @@ mean/nice
       // Stats for MCQ too
       if (q.mode === 'mcq') this.bumpStats(q.id, correct);
       this.adjustItemScore(q.id, correct);
+      this.updatePerfectMastery(q, correct, perfect);
       this.recordSessionAnswer(correct);
 
       this.answered = !!correct;
@@ -6954,6 +7049,16 @@ mean/nice
       st.attempts = (st.attempts || 0) + 1;
       if (correct) st.correct = (st.correct || 0) + 1;
       this.state.userStats[id] = st;
+    },
+
+    updatePerfectMastery(question, correct, perfect) {
+      if (!correct || !perfect || !this.state.settings.masterAfterTwoPerfect || !this.activeSession || !question?.id) return;
+      this.activeSession.perfectByItem ||= {};
+      this.activeSession.masteredItems ||= new Set();
+      const count = Math.min(2, (Number(this.activeSession.perfectByItem[question.id]) || 0) + 1);
+      this.activeSession.perfectByItem[question.id] = count;
+      if (count >= 2) this.activeSession.masteredItems.add(question.id);
+      this.saveSoon();
     },
 
     adjustItemScore(id, correct) {
@@ -7358,7 +7463,24 @@ mean/nice
       const solLunaSample = modules.el_sol_y_la_luna_quiz.generateQuestion(this);
       const solLunaSilver = EL_SOL_Y_LA_LUNA_VOCAB.find((item) => item.prompt.includes('silver'));
       const solLunaLoQue = EL_SOL_Y_LA_LUNA_VOCAB.find((item) => item.answer === 'lo que');
-      results.push({ ok: EL_SOL_Y_LA_LUNA_COMPREHENSION.length === 20 && EL_SOL_Y_LA_LUNA_VOCAB.length === 92 && EL_SOL_Y_LA_LUNA_POOL.length === 112 && getElSolYLunaPool('vocabulary').length === 92 && getElSolYLunaPool('comprehension').length === 20 && getElSolYLunaPool('mixed').length === 112 && new Set(EL_SOL_Y_LA_LUNA_POOL.map((item) => item.id)).size === 112 && EL_SOL_Y_LA_LUNA_POOL.every((item) => item.prompt && item.answer && item.distractors.length === 3 && new Set([item.answer,...item.distractors]).size === 4) && EL_SOL_Y_LA_LUNA_COMPREHENSION[3].acceptedAnswers.includes('Nano.') && EL_SOL_Y_LA_LUNA_COMPREHENSION[4].acceptedAnswers.includes('Tecu.') && solLunaSilver?.answer === 'la plata' && solLunaSilver.acceptedAnswers.includes('plata') && solLunaLoQue?.prompt.includes('that which') && ['ofrezco','-ito/-ita','trató de entrar','le tocó a Tecuciztécatl','tenía vergüenza','esperaron','agarró','arrojó','hablaron entre sí','se echó al fuego','-mente'].every(term => EL_SOL_Y_LA_LUNA_VOCAB.some(item => item.answer === term)) && lenientSolLunaVocabMatch('la plta', [solLunaSilver.answer]) && !!solLunaSample && EL_SOL_Y_LA_LUNA_POOL.some((item) => item.id === solLunaSample.id), label: 'El Sol y La Luna covers all 57 packet vocabulary entries and listed forms, expects Spanish, and tolerates small typos' });
+      const packetVocab = ['el cuerpo','celestial','las huellas','un salón','un zorro','dar luz','costar la vida','echarse','la hoguera','los jóvenes','el dios','felicitar','había','hubo','habría','burlarse','tan valiente como','atreverse','ofrecer','discutir','entre sí','dijeron','quisieron','se había levantado','los viejitos','gritar','pedir','la mano','lo que','quedar','dar','ponerse','mayores','menores','el algodón','el oro','la plata','el fuego','acercarse','encender','retirarse','tratar de entrar','hacia','acostarse','tranquilamente','tocarle a uno','tener vergüenza','esperar','no había fuego','las luces','obscurecer','agarrar','un conejo','arrojar','tirar','pegar','fijarse'];
+      const solLunaQ3 = EL_SOL_Y_LA_LUNA_COMPREHENSION[3];
+      const tecuQ = EL_SOL_Y_LA_LUNA_COMPREHENSION[4];
+      const solLunaTyped = this.toStudyContentItem('el_sol_y_la_luna_quiz', { id:'test-sol-luna-alias', mode:'text', prompt:'Who?', expectedDisplay:'Nanahuatzin.', acceptedAnswers:['Nano.'] });
+      const masteryTest = { state:{settings:{masterAfterTwoPerfect:true}}, activeSession:{masteredItems:new Set(),perfectByItem:{}}, saveSoon(){} };
+      App.updatePerfectMastery.call(masteryTest, {id:'sample'}, true, false);
+      const imperfectNotMastered = !masteryTest.activeSession.masteredItems.has('sample');
+      App.updatePerfectMastery.call(masteryTest, {id:'sample'}, true, true);
+      App.updatePerfectMastery.call(masteryTest, {id:'sample'}, true, true);
+      const mastersAfterTwo = masteryTest.activeSession.masteredItems.has('sample');
+      results.push({ ok: EL_SOL_Y_LA_LUNA_COMPREHENSION.length === 20 && EL_SOL_Y_LA_LUNA_VOCAB.length === 57 && EL_SOL_Y_LA_LUNA_POOL.length === 77 && getElSolYLunaPool('vocabulary').length === 57 && getElSolYLunaPool('comprehension').length === 20 && getElSolYLunaPool('mixed').length === 77 && new Set(EL_SOL_Y_LA_LUNA_POOL.map(item=>item.id)).size === 77 && EL_SOL_Y_LA_LUNA_POOL.every(item=>item.prompt && item.answer && item.distractors.length === 3 && new Set([item.answer,...item.distractors]).size === 4), label:'El Sol y La Luna has 57 vocabulary and 20 comprehension items with stable IDs and valid choices' });
+      results.push({ ok: packetVocab.length === 57 && packetVocab.every((term,index)=>EL_SOL_Y_LA_LUNA_VOCAB[index]?.answer===term) && !EL_SOL_Y_LA_LUNA_VOCAB.some(item=>['las luces celestiales','la luna','el sol','dispuesto','hablaron entre sí','se echó al fuego'].includes(item.answer)), label:'El Sol y La Luna vocabulary matches the packet list exactly, with no extra cards' });
+      results.push({ ok: solLunaQ3.acceptedAnswers.includes('Nano.'), label:'El Sol y La Luna accepts Nano as Nanahuatzin in comprehension' });
+      results.push({ ok: tecuQ.acceptedAnswers.includes('Tecu.'), label:'El Sol y La Luna accepts Tecu as Tecuciztécatl in comprehension' });
+      results.push({ ok: solLunaTyped.acceptable instanceof Set && [...solLunaTyped.acceptable].some(answer=>normalizeLoose(answer)===normalizeLoose('Nano')), label:'The typed-answer grader receives aliases from the shared module adapter' });
+      results.push({ ok: solLunaSilver?.answer === 'la plata' && solLunaSilver.acceptedAnswers.includes('plata') && solLunaLoQue?.prompt.includes('that which') && lenientSolLunaVocabMatch('la plta',[solLunaSilver.answer]), label:'El Sol y La Luna accepts article-free vocabulary and small spelling typos' });
+      results.push({ ok: ['ofrezco','pide','pidió','pida','pidiera','pidiendo','dijeron','se acercó','se retiró','trató de entrar','le tocó a Tecuciztécatl','tenía vergüenza','esperaron','agarró','arrojó','pegándole','se fija'].every(form=>EL_SOL_Y_LA_LUNA_VOCAB.some(item=>item.acceptedAnswers.includes(form))) && !EL_SOL_Y_LA_LUNA_VOCAB.find(item=>item.answer==='pedir').prompt.includes('pido'), label:'El Sol y La Luna accepts the packet-listed verb forms with subject/tense cues' });
+      results.push({ ok: imperfectNotMastered && mastersAfterTwo && !!solLunaSample && EL_SOL_Y_LA_LUNA_POOL.some(item=>item.id===solLunaSample.id), label:'Two perfect answers master an item; wrong or imperfect answers do not' });
       const storyQuestions = [...GUADALUPE_STORY_EASY, ...GUADALUPE_STORY_HARD];
       results.push({ ok: storyQuestions.every((item) => item.prompt && item.answer && item.distractors.length === 3 && new Set([item.answer,...item.distractors]).size === 4) && new Set(storyQuestions.map((item) => item.id)).size === 20, label: 'All 20 Spanish story questions have four distinct answer choices and stable IDs' });
       results.push({ ok: MODULES.find((m) => m.key === 'honors_ordinal_numbers')?.level === 2 && MODULES.find((m) => m.key === 'honors_test1_review')?.level === 2, label: 'Spanish 2 Honors modules are level 2 only' });

@@ -114,7 +114,7 @@ Developer note:
       <div class="level-switch legacy-level-switch" role="tablist" aria-label="Class" hidden><button class="level-tab is-active" id="spanish1Tab" role="tab" aria-selected="true">Spanish 1</button><button class="level-tab" id="spanish2Tab" role="tab" aria-selected="false">Spanish 2 Honors</button></div>
       <div class="home-actions">
         <button class="btn primary home-start-btn" id="enterPracticeBtn">Continue studying <span aria-hidden="true">→</span></button>
-        <small id="resumeSessionNote" class="muted" hidden></small>
+        <small id="resumeSessionNote" class="muted">Start a new session here. Resume a saved one from History below.</small>
         <button class="btn home-settings-btn" id="homeSettingsBtn">Choose modules</button><button class="btn" id="requestModuleBtn" type="button">Request a module</button>
       </div>
       <section class="dashboard-analytics" id="dashboardAnalytics" aria-labelledby="analyticsTitle">
@@ -366,6 +366,14 @@ Developer note:
           <div class="desc">Prioritizes questions you miss while still cycling through the full set.</div>
         </div>
         <label><input type="checkbox" id="prioritizeWeakQuestions" aria-label="Prioritize weaker questions" /><span class="switch" aria-hidden="true"></span></label>
+      </div>
+
+      <div class="settings-quick-toggle toggle">
+        <div>
+          <div class="label">Master items after two perfect answers</div>
+          <div class="desc">A question disappears from this session after two exact, fully correct answers. Turn this off any time.</div>
+        </div>
+        <label><input type="checkbox" id="masterAfterTwoPerfect" aria-label="Master items after two perfect answers" /><span class="switch" aria-hidden="true"></span></label>
       </div>
 
       <details class="settings-accordion" id="moduleSettingsSection" open>
