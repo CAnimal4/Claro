@@ -2602,7 +2602,7 @@ mean/nice
           honors_test1_review: false,
           test2_review: false,
           guadalupe_vocab: false,
-          el_sol_y_la_luna_quiz: false,
+          el_sol_y_la_luna_quiz: true,
           guadalupe_story_easy: false,
           guadalupe_story_hard: false,
           irregular_preterite_group2: false,
