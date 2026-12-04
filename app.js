@@ -1927,6 +1927,33 @@ mean/nice
     return noDia.replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
   }
 
+  function lenientSolLunaVocabMatch(userAnswer, acceptedAnswers) {
+    const ignoreArticles = value => normalizeLoose(value).split(' ').filter(word => !['el','la','los','las','un','una','unos','unas'].includes(word));
+    const distance = (left, right) => {
+      if (Math.abs(left.length - right.length) > 2) return 3;
+      let previous = Array.from({ length: right.length + 1 }, (_, i) => i);
+      for (let i = 1; i <= left.length; i++) {
+        const current = [i];
+        for (let j = 1; j <= right.length; j++) current[j] = Math.min(current[j - 1] + 1, previous[j] + 1, previous[j - 1] + (left[i - 1] === right[j - 1] ? 0 : 1));
+        if (Math.min(...current) > 2) return 3;
+        previous = current;
+      }
+      return previous[right.length];
+    };
+    const user = ignoreArticles(userAnswer);
+    if (!user.length) return false;
+    return acceptedAnswers.some(answer => {
+      const target = ignoreArticles(answer);
+      if (user.length !== target.length) return false;
+      return user.every((word, index) => {
+        if (word === target[index]) return true;
+        const longest = Math.max(word.length, target[index].length);
+        const allowedErrors = longest >= 8 ? 2 : longest >= 4 ? 1 : 0;
+        return allowedErrors > 0 && distance(word, target[index]) <= allowedErrors;
+      });
+    });
+  }
+
   function matchesGenderSlashAnswer(expected, response) {
     const match = String(expected || '').trim().match(/^(.*?)([oa])\/([oa])([.!?]*)$/i);
     if (!match) return null;
@@ -3000,15 +3027,10 @@ mean/nice
     ['los jóvenes', 'young people'], ['los viejitos', 'the elderly people'], ['discutir', 'to discuss; to argue'], ['entre sí', 'among themselves'],
     ['lo que', 'what; that which'], ['tranquilamente', 'calmly'], ['costar la vida', 'to cost one’s life']
   ].map(([term, answer], index, all) => {
-    const wrong = all.filter(([, meaning]) => meaning !== answer).map(([, meaning]) => meaning);
+    const wrong = all.filter(([spanish]) => spanish !== term).map(([spanish]) => spanish);
     const offset = (index * 7) % wrong.length;
-    const answerForms = answer.split(/\s*;\s*/).filter(Boolean);
-    const acceptedAnswers = [...new Set(answerForms.flatMap(form => {
-      const withoutArticle = form.replace(/^(?:the|a|an)\s+/i, '');
-      return [form, withoutArticle, ...(!/^(?:to\b|the\b|a\b|an\b)/i.test(form) ? [`the ${form}`] : [])];
-    }))];
-    if (term === 'lo que') acceptedAnswers.push('that witch', 'whitch');
-    return { id: `sol-luna-vocab-${String(index + 1).padStart(2, '0')}`, prompt: `¿Qué significa <strong>${term}</strong>?`, answer, acceptedAnswers, distractors: [wrong[offset], wrong[(offset + 1) % wrong.length], wrong[(offset + 2) % wrong.length]], category: 'vocabulary' };
+    const acceptedAnswers = [term, term.replace(/^(?:el|la|los|las|un|una|unos|unas)\s+/i, '')];
+    return { id: `sol-luna-vocab-${String(index + 1).padStart(2, '0')}`, prompt: `Translate into Spanish: <strong>${answer}</strong>`, answer: term, acceptedAnswers: [...new Set(acceptedAnswers)], distractors: [wrong[offset], wrong[(offset + 1) % wrong.length], wrong[(offset + 2) % wrong.length]], category: 'vocabulary' };
   });
   const EL_SOL_Y_LA_LUNA_POOL = [...EL_SOL_Y_LA_LUNA_COMPREHENSION, ...EL_SOL_Y_LA_LUNA_VOCAB];
   function getElSolYLunaPool(mode = 'mixed') {
@@ -6635,7 +6657,7 @@ mean/nice
           const parsed = normalizeTimeToCanonical(user);
           correct = !!parsed && q.acceptableTime.has(parsed);
         } else {
-          correct = !!(q.acceptable && q.acceptable.has(userNorm));
+          correct = !!(q.acceptable && q.acceptable.has(userNorm)) || (q.module === 'el_sol_y_la_luna_quiz' && q.id?.startsWith('sol-luna-vocab-') && lenientSolLunaVocabMatch(user, [...(q.acceptable || [])]));
         }
 
         const validAnswer = correct && q.acceptable && q.acceptable.has(userNorm);
@@ -7071,9 +7093,9 @@ mean/nice
       const newModuleKeys = ['guadalupe_story_easy','guadalupe_story_hard','irregular_preterite_group2','test3_review','el_sol_y_la_luna_quiz'];
       results.push({ ok: newModuleKeys.every((key) => MODULES.some((module) => module.key === key) && !!modules[key] && !!this.$[`toggle_${key}`]), label: 'New Spanish 2 modules have registry entries, generators, and visible settings controls' });
       const solLunaSample = modules.el_sol_y_la_luna_quiz.generateQuestion(this);
-      const solLunaSilver = EL_SOL_Y_LA_LUNA_VOCAB.find((item) => item.answer === 'silver');
-      const solLunaLoQue = EL_SOL_Y_LA_LUNA_VOCAB.find((item) => item.prompt.includes('lo que'));
-      results.push({ ok: EL_SOL_Y_LA_LUNA_COMPREHENSION.length === 20 && EL_SOL_Y_LA_LUNA_VOCAB.length === 40 && EL_SOL_Y_LA_LUNA_POOL.length === 60 && getElSolYLunaPool('vocabulary').length === 40 && getElSolYLunaPool('comprehension').length === 20 && getElSolYLunaPool('mixed').length === 60 && new Set(EL_SOL_Y_LA_LUNA_POOL.map((item) => item.id)).size === 60 && EL_SOL_Y_LA_LUNA_POOL.every((item) => item.prompt && item.answer && item.distractors.length === 3 && new Set([item.answer,...item.distractors]).size === 4) && EL_SOL_Y_LA_LUNA_COMPREHENSION[3].acceptedAnswers.includes('Nano.') && EL_SOL_Y_LA_LUNA_COMPREHENSION[4].acceptedAnswers.includes('Tecu.') && solLunaSilver?.acceptedAnswers.includes('the silver') && solLunaLoQue?.acceptedAnswers.includes('that witch') && !!solLunaSample && EL_SOL_Y_LA_LUNA_POOL.some((item) => item.id === solLunaSample.id), label: 'El Sol y La Luna quiz supports vocabulary-only, comprehension-only, and mixed pools' });
+      const solLunaSilver = EL_SOL_Y_LA_LUNA_VOCAB.find((item) => item.prompt.includes('silver'));
+      const solLunaLoQue = EL_SOL_Y_LA_LUNA_VOCAB.find((item) => item.answer === 'lo que');
+      results.push({ ok: EL_SOL_Y_LA_LUNA_COMPREHENSION.length === 20 && EL_SOL_Y_LA_LUNA_VOCAB.length === 40 && EL_SOL_Y_LA_LUNA_POOL.length === 60 && getElSolYLunaPool('vocabulary').length === 40 && getElSolYLunaPool('comprehension').length === 20 && getElSolYLunaPool('mixed').length === 60 && new Set(EL_SOL_Y_LA_LUNA_POOL.map((item) => item.id)).size === 60 && EL_SOL_Y_LA_LUNA_POOL.every((item) => item.prompt && item.answer && item.distractors.length === 3 && new Set([item.answer,...item.distractors]).size === 4) && EL_SOL_Y_LA_LUNA_COMPREHENSION[3].acceptedAnswers.includes('Nano.') && EL_SOL_Y_LA_LUNA_COMPREHENSION[4].acceptedAnswers.includes('Tecu.') && solLunaSilver?.answer === 'la plata' && solLunaSilver.acceptedAnswers.includes('plata') && solLunaLoQue?.prompt.includes('that which') && lenientSolLunaVocabMatch('la plta', [solLunaSilver.answer]) && !!solLunaSample && EL_SOL_Y_LA_LUNA_POOL.some((item) => item.id === solLunaSample.id), label: 'El Sol y La Luna vocabulary prompts English, expects Spanish, and accepts missing articles and small typos' });
       const storyQuestions = [...GUADALUPE_STORY_EASY, ...GUADALUPE_STORY_HARD];
       results.push({ ok: storyQuestions.every((item) => item.prompt && item.answer && item.distractors.length === 3 && new Set([item.answer,...item.distractors]).size === 4) && new Set(storyQuestions.map((item) => item.id)).size === 20, label: 'All 20 Spanish story questions have four distinct answer choices and stable IDs' });
       results.push({ ok: MODULES.find((m) => m.key === 'honors_ordinal_numbers')?.level === 2 && MODULES.find((m) => m.key === 'honors_test1_review')?.level === 2, label: 'Spanish 2 Honors modules are level 2 only' });
