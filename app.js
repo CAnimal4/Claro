@@ -4094,6 +4094,17 @@ mean/nice
         this.ensureAriaLabels();
       // Load state
       this.state = getState();
+      // One-time rollout migration: the quiz was initially released disabled,
+      // so some returning learners already have an explicit false value saved.
+      // Make the new class quiz available once, without overriding later choices.
+      const solLunaMigrationKey = 'claro_migration_sol_luna_quiz_enabled_v1';
+      try {
+        if (localStorage.getItem(solLunaMigrationKey) !== 'done') {
+          this.state.settings.modulesEnabled.el_sol_y_la_luna_quiz = true;
+          saveState(this.state);
+          localStorage.setItem(solLunaMigrationKey, 'done');
+        }
+      } catch (_) {}
       this.testForReviewMode = this.state.settings.testForReviewMode || 'easy';
       this.state.hiddenItems = this.state.hiddenItems || this.state.hiddenQuestions || {};
       this.state.hiddenQuestions = this.state.hiddenItems;
