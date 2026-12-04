@@ -2968,15 +2968,15 @@ mean/nice
   const EL_SOL_Y_LA_LUNA_COMPREHENSION = [
     ['¿Qué es Teotihuacán?', 'La ciudad donde se reunieron los dioses.', ['Un templo junto al mar.', 'El hogar de Nanahuatzin.', 'Una montaña donde vivía el conejo.']],
     ['¿Cuál fue la gran tarea de los dioses?', 'Dar luz al mundo.', ['Construir una ciudad.', 'Encontrar un conejo.', 'Elegir al dios más rico.']],
-    ['¿Quiénes son los dos personajes principales?', 'Tecuciztécatl y Nanahuatzin.', ['Quetzalcóatl y Tezcatlipoca.', 'El Sol y el conejo.', 'Dos dioses jóvenes sin nombre.']],
-    ['¿Quién entró en la hoguera primero?', 'Nanahuatzin.', ['Tecuciztécatl.', 'El dios del conejo.', 'Los dos entraron al mismo tiempo.']],
-    ['¿Quién entró en la hoguera segundo?', 'Tecuciztécatl.', ['Nanahuatzin.', 'El dios más viejo.', 'Ningún otro dios entró.']],
-    ['¿Quién era el viejito humilde?', 'Nanahuatzin.', ['Tecuciztécatl.', 'El dios que lanzó el conejo.', 'El dios del fuego.']],
-    ['¿Quién era el dios arrogante que se burlaba de otros?', 'Tecuciztécatl.', ['Nanahuatzin.', 'El dios del conejo.', 'Un joven de Teotihuacán.']],
-    ['¿Quién dijo primero que estaba dispuesto a echarse al fuego?', 'Tecuciztécatl.', ['Nanahuatzin.', 'El dios del Sol.', 'Todos los dioses a la vez.']],
-    ['¿Quién entró en la hoguera después de intentarlo cuatro veces?', 'Tecuciztécatl.', ['Nanahuatzin.', 'El dios que lanzó el conejo.', 'Ninguno de los dos.']],
+    ['¿Quiénes son los dos personajes principales?', 'Tecuciztécatl y Nanahuatzin.', ['Quetzalcóatl y Tezcatlipoca.', 'El Sol y el conejo.', 'Dos dioses jóvenes sin nombre.'], ['Tecu y Nano.', 'Nano y Tecu.', 'Tecu y Nanahuatzin.', 'Tecuciztécatl y Nano.']],
+    ['¿Quién entró en la hoguera primero?', 'Nanahuatzin.', ['Tecuciztécatl.', 'El dios del conejo.', 'Los dos entraron al mismo tiempo.'], ['Nano.']],
+    ['¿Quién entró en la hoguera segundo?', 'Tecuciztécatl.', ['Nanahuatzin.', 'El dios más viejo.', 'Ningún otro dios entró.'], ['Tecu.']],
+    ['¿Quién era el viejito humilde?', 'Nanahuatzin.', ['Tecuciztécatl.', 'El dios que lanzó el conejo.', 'El dios del fuego.'], ['Nano.']],
+    ['¿Quién era el dios arrogante que se burlaba de otros?', 'Tecuciztécatl.', ['Nanahuatzin.', 'El dios del conejo.', 'Un joven de Teotihuacán.'], ['Tecu.']],
+    ['¿Quién dijo primero que estaba dispuesto a echarse al fuego?', 'Tecuciztécatl.', ['Nanahuatzin.', 'El dios del Sol.', 'Todos los dioses a la vez.'], ['Tecu.']],
+    ['¿Quién entró en la hoguera después de intentarlo cuatro veces?', 'Tecuciztécatl.', ['Nanahuatzin.', 'El dios que lanzó el conejo.', 'Ninguno de los dos.'], ['Tecu.']],
     ['¿Qué pasó cuando Nanahuatzin entró en la hoguera?', 'Se convirtió en el Sol.', ['Se convirtió en la Luna.', 'La hoguera se apagó.', 'Se convirtió en un conejo.']],
-    ['¿Qué dios es representado por la Luna?', 'Tecuciztécatl.', ['Nanahuatzin.', 'El dios del fuego.', 'El dios que organizó la ceremonia.']],
+    ['¿Qué dios es representado por la Luna?', 'Tecuciztécatl.', ['Nanahuatzin.', 'El dios del fuego.', 'El dios que organizó la ceremonia.'], ['Tecu.']],
     ['¿Por qué un dios lanzó un conejo hacia la Luna?', 'Para hacerla menos brillante que el Sol.', ['Para ayudarla a entrar en la hoguera.', 'Para convertirla en el Sol.', 'Para alimentar a los dioses.']],
     ['¿Qué quedó visible en la Luna después de que lanzaron el conejo?', 'Las huellas del conejo.', ['Una hoguera.', 'La ciudad de Teotihuacán.', 'Las manos de Nanahuatzin.']],
     ['¿Por qué no querían dos luces iguales?', 'El Sol y la Luna debían tener diferente brillo.', ['Los dioses necesitaban cuatro luces.', 'La Luna tenía que desaparecer.', 'La hoguera no podía producir luz.']],
@@ -2986,7 +2986,7 @@ mean/nice
     ['¿Qué hizo Tecuciztécatl cuando llegó el momento de entrar?', 'Se acercó a la hoguera, pero retrocedió cuatro veces.', ['Entró de inmediato sin dudar.', 'Apagó el fuego.', 'Lanzó un conejo a Nanahuatzin.']],
     ['¿Qué hicieron los dioses durante la semana de preparación?', 'Esperaron y se prepararon para la ceremonia.', ['Entraron todos en el fuego.', 'Se fueron de Teotihuacán.', 'Construyeron la Luna.']],
     ['¿Qué idea central enseña la historia?', 'El valor y la humildad de Nanahuatzin dieron luz al mundo.', ['La riqueza siempre da más valor.', 'El conejo creó el Sol.', 'Los dioses no necesitaban luz.']]
-  ].map(([prompt, answer, distractors], index) => ({ id: `sol-luna-comp-${String(index + 1).padStart(2, '0')}`, prompt, answer, distractors, category: 'comprehension' }));
+  ].map(([prompt, answer, distractors, acceptedAnswers = []], index) => ({ id: `sol-luna-comp-${String(index + 1).padStart(2, '0')}`, prompt, answer, distractors, acceptedAnswers, category: 'comprehension' }));
 
   const EL_SOL_Y_LA_LUNA_VOCAB = [
     ['la hoguera', 'bonfire'], ['el fuego', 'fire'], ['dar luz', 'to give light'], ['el dios', 'god'], ['celestial', 'celestial; heavenly'],
@@ -3888,7 +3888,7 @@ mean/nice
     const item = (available.length ? available : pool.filter(x => !hidden[x.id]))[Math.floor(Math.random() * (available.length ? available.length : pool.filter(x => !hidden[x.id]).length))];
     if (!item) return null;
     const options = shuffle([item.answer, ...item.distractors]);
-    return { module:moduleKey, id:item.id, mode:'mcq', prompt:item.prompt, options, correctIndex:options.indexOf(item.answer), expectedDisplay:item.answer, explanation:`La respuesta correcta es: ${item.answer}.` };
+    return { module:moduleKey, id:item.id, mode:'mcq', prompt:item.prompt, options, correctIndex:options.indexOf(item.answer), expectedDisplay:item.answer, acceptedAnswers:item.acceptedAnswers || [], explanation:`La respuesta correcta es: ${item.answer}.` };
   }
 
   function chooseSummerItem(app, moduleKey, pool, recentLimit = 4) {
@@ -7051,7 +7051,7 @@ mean/nice
       const newModuleKeys = ['guadalupe_story_easy','guadalupe_story_hard','irregular_preterite_group2','test3_review','el_sol_y_la_luna_quiz'];
       results.push({ ok: newModuleKeys.every((key) => MODULES.some((module) => module.key === key) && !!modules[key] && !!this.$[`toggle_${key}`]), label: 'New Spanish 2 modules have registry entries, generators, and visible settings controls' });
       const solLunaSample = modules.el_sol_y_la_luna_quiz.generateQuestion(this);
-      results.push({ ok: EL_SOL_Y_LA_LUNA_COMPREHENSION.length === 20 && EL_SOL_Y_LA_LUNA_VOCAB.length === 40 && EL_SOL_Y_LA_LUNA_POOL.length === 60 && new Set(EL_SOL_Y_LA_LUNA_POOL.map((item) => item.id)).size === 60 && EL_SOL_Y_LA_LUNA_POOL.every((item) => item.prompt && item.answer && item.distractors.length === 3 && new Set([item.answer,...item.distractors]).size === 4) && !!solLunaSample && EL_SOL_Y_LA_LUNA_POOL.some((item) => item.id === solLunaSample.id), label: 'El Sol y La Luna quiz has 20 comprehension and 40 vocabulary questions with stable IDs and distinct choices' });
+      results.push({ ok: EL_SOL_Y_LA_LUNA_COMPREHENSION.length === 20 && EL_SOL_Y_LA_LUNA_VOCAB.length === 40 && EL_SOL_Y_LA_LUNA_POOL.length === 60 && new Set(EL_SOL_Y_LA_LUNA_POOL.map((item) => item.id)).size === 60 && EL_SOL_Y_LA_LUNA_POOL.every((item) => item.prompt && item.answer && item.distractors.length === 3 && new Set([item.answer,...item.distractors]).size === 4) && EL_SOL_Y_LA_LUNA_COMPREHENSION[3].acceptedAnswers.includes('Nano.') && EL_SOL_Y_LA_LUNA_COMPREHENSION[4].acceptedAnswers.includes('Tecu.') && !!solLunaSample && EL_SOL_Y_LA_LUNA_POOL.some((item) => item.id === solLunaSample.id), label: 'El Sol y La Luna quiz has 20 comprehension and 40 vocabulary questions, stable IDs, and short-name answer aliases' });
       const storyQuestions = [...GUADALUPE_STORY_EASY, ...GUADALUPE_STORY_HARD];
       results.push({ ok: storyQuestions.every((item) => item.prompt && item.answer && item.distractors.length === 3 && new Set([item.answer,...item.distractors]).size === 4) && new Set(storyQuestions.map((item) => item.id)).size === 20, label: 'All 20 Spanish story questions have four distinct answer choices and stable IDs' });
       results.push({ ok: MODULES.find((m) => m.key === 'honors_ordinal_numbers')?.level === 2 && MODULES.find((m) => m.key === 'honors_test1_review')?.level === 2, label: 'Spanish 2 Honors modules are level 2 only' });
