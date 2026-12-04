@@ -2460,7 +2460,7 @@ mean/nice
     // ONLY for multi-word answers (prevents pronouns like "Yo" from becoming empty).
     const set = new Set();
 
-    for (const ans of baseAnswers) {
+    for (const ans of (baseAnswers instanceof Set || Array.isArray(baseAnswers) ? baseAnswers : [])) {
       const cleaned = cleanText(ans);
       if (!cleaned) continue;
 
@@ -3118,11 +3118,14 @@ mean/nice
     ['mayores', 'older; bigger'], ['menores', 'younger; smaller'], ['se acercó', 'approached; came closer'], ['se retiró', 'withdrew; backed away'], ['hacia', 'toward'],
     ['se acostó', 'lay down; went to bed'], ['tocarle a uno', 'to be someone’s turn'], ['no había fuego', 'there was no fire'], ['las luces', 'the lights'], ['el conejito', 'little rabbit'],
     ['la liebre', 'hare'], ['tirar', 'to throw'], ['lanzar', 'to launch; to throw'], ['aventar', 'to toss; to throw'], ['pegándole', 'hitting it; sticking to it'], ['se fija', 'notices; pays attention'],
-    ['las luces celestiales', 'the celestial lights'], ['la luna', 'the moon'], ['el sol', 'the sun'], ['dar', 'to give'], ['tocar', 'to touch']
+    ['las luces celestiales', 'the celestial lights'], ['la luna', 'the moon'], ['el sol', 'the sun'], ['dar', 'to give'], ['tocar', 'to touch'],
+    ['ofrezco', 'I offer'], ['-ito/-ita', 'diminutive ending meaning little or small'], ['el viejito', 'little old man'], ['se pusieron a', 'they began to; they set about'],
+    ['trató de entrar', 'tried to enter'], ['le tocó a Tecuciztécatl', 'it was Tecuciztecatl’s turn'], ['tenía vergüenza', 'was ashamed'], ['esperaron', 'they waited'],
+    ['agarró', 'grabbed'], ['arrojó', 'threw'], ['hablaron entre sí', 'they talked among themselves'], ['se echó al fuego', 'jumped into the fire'], ['dispuesto', 'willing; ready'], ['-mente', 'adverb ending meaning -ly']
   ].map(([term, answer], index, all) => {
     const wrong = all.filter(([spanish]) => spanish !== term).map(([spanish]) => spanish);
     const offset = (index * 7) % wrong.length;
-    const acceptedAnswers = [term, term.replace(/^(?:el|la|los|las|un|una|unos|unas)\s+/i, '')];
+    const acceptedAnswers = [term, term.replace(/^(?:el|la|los|las|un|una|unos|unas)\s+/i, ''), ...(term === '-ito/-ita' ? ['-ito', '-ita', 'ito', 'ita'] : [])];
     return { id: `sol-luna-vocab-es-${String(index + 1).padStart(2, '0')}`, prompt: `Translate into Spanish: <strong>${answer}</strong>`, answer: term, acceptedAnswers: [...new Set(acceptedAnswers)], distractors: [wrong[offset], wrong[(offset + 1) % wrong.length], wrong[(offset + 2) % wrong.length]], category: 'vocabulary' };
   });
   const EL_SOL_Y_LA_LUNA_POOL = [...EL_SOL_Y_LA_LUNA_COMPREHENSION, ...EL_SOL_Y_LA_LUNA_VOCAB];
@@ -4137,7 +4140,8 @@ mean/nice
       q = { id: item.id, prompt: identifyInfinitive ? `Identify the infinitive: <strong>${escapeHtml(form)}</strong> (${tense})` : sentence ? `Complete the sentence (${tense}): <strong>${sentence}</strong>` : `Conjugate <strong>${escapeHtml(item.verb)}</strong> for <strong>${escapeHtml(person.display)}</strong> in the <strong>${tense}</strong>.`, expectedDisplay: identifyInfinitive ? item.verb : form, acceptable: [identifyInfinitive ? item.verb : form], explanation: identifyInfinitive ? 'Look past the ending to identify the regular infinitive.' : `${capitalize(tense)} regular ${verbType(item.verb).toUpperCase()} endings are the focus.` };
     }
     if (app.activeSession?.sectionCounts) app.activeSession.sectionCounts[section] = (app.activeSession.sectionCounts[section] || 0) + 1;
-    return { module: 'honors_test1_review', mode: q.mode || 'text', ...q, acceptable: q.acceptable instanceof Set ? q.acceptable : buildAcceptableAnswerSet(q.acceptable) };
+    const accepted = q.acceptable || [q.mode === 'mcq' ? q.options?.[q.correctIndex] : q.expectedDisplay].filter(Boolean);
+    return { module: 'honors_test1_review', mode: q.mode || 'text', ...q, acceptable: q.acceptable instanceof Set ? q.acceptable : buildAcceptableAnswerSet(accepted) };
   }
 
   // --------------------------------------------
@@ -7332,7 +7336,7 @@ mean/nice
       const adapterState = { hidden: this.state.hiddenItems, recent: this.recentByModule, activeSession: this.activeSession, current: this.currentQuestion };
       const moduleItemsValid = [];
       try {
-        this.state.hiddenItems = {}; this.recentByModule = {}; this.activeSession = null;
+        this.state.hiddenItems = {}; this.recentByModule = Object.fromEntries(Object.keys(adapterState.recent || {}).map(key => [key, []])); this.activeSession = null;
         for (const module of MODULES) {
           const question = this.generateQuestion(module.key);
           const item = question?.studyItem;
@@ -7354,13 +7358,14 @@ mean/nice
       const solLunaSample = modules.el_sol_y_la_luna_quiz.generateQuestion(this);
       const solLunaSilver = EL_SOL_Y_LA_LUNA_VOCAB.find((item) => item.prompt.includes('silver'));
       const solLunaLoQue = EL_SOL_Y_LA_LUNA_VOCAB.find((item) => item.answer === 'lo que');
-      results.push({ ok: EL_SOL_Y_LA_LUNA_COMPREHENSION.length === 20 && EL_SOL_Y_LA_LUNA_VOCAB.length === 78 && EL_SOL_Y_LA_LUNA_POOL.length === 98 && getElSolYLunaPool('vocabulary').length === 78 && getElSolYLunaPool('comprehension').length === 20 && getElSolYLunaPool('mixed').length === 98 && new Set(EL_SOL_Y_LA_LUNA_POOL.map((item) => item.id)).size === 98 && EL_SOL_Y_LA_LUNA_POOL.every((item) => item.prompt && item.answer && item.distractors.length === 3 && new Set([item.answer,...item.distractors]).size === 4) && EL_SOL_Y_LA_LUNA_COMPREHENSION[3].acceptedAnswers.includes('Nano.') && EL_SOL_Y_LA_LUNA_COMPREHENSION[4].acceptedAnswers.includes('Tecu.') && solLunaSilver?.answer === 'la plata' && solLunaSilver.acceptedAnswers.includes('plata') && solLunaLoQue?.prompt.includes('that which') && lenientSolLunaVocabMatch('la plta', [solLunaSilver.answer]) && !!solLunaSample && EL_SOL_Y_LA_LUNA_POOL.some((item) => item.id === solLunaSample.id), label: 'El Sol y La Luna vocabulary prompts English, expects Spanish, covers the packet, and tolerates small typos' });
+      results.push({ ok: EL_SOL_Y_LA_LUNA_COMPREHENSION.length === 20 && EL_SOL_Y_LA_LUNA_VOCAB.length === 92 && EL_SOL_Y_LA_LUNA_POOL.length === 112 && getElSolYLunaPool('vocabulary').length === 92 && getElSolYLunaPool('comprehension').length === 20 && getElSolYLunaPool('mixed').length === 112 && new Set(EL_SOL_Y_LA_LUNA_POOL.map((item) => item.id)).size === 112 && EL_SOL_Y_LA_LUNA_POOL.every((item) => item.prompt && item.answer && item.distractors.length === 3 && new Set([item.answer,...item.distractors]).size === 4) && EL_SOL_Y_LA_LUNA_COMPREHENSION[3].acceptedAnswers.includes('Nano.') && EL_SOL_Y_LA_LUNA_COMPREHENSION[4].acceptedAnswers.includes('Tecu.') && solLunaSilver?.answer === 'la plata' && solLunaSilver.acceptedAnswers.includes('plata') && solLunaLoQue?.prompt.includes('that which') && ['ofrezco','-ito/-ita','trató de entrar','le tocó a Tecuciztécatl','tenía vergüenza','esperaron','agarró','arrojó','hablaron entre sí','se echó al fuego','-mente'].every(term => EL_SOL_Y_LA_LUNA_VOCAB.some(item => item.answer === term)) && lenientSolLunaVocabMatch('la plta', [solLunaSilver.answer]) && !!solLunaSample && EL_SOL_Y_LA_LUNA_POOL.some((item) => item.id === solLunaSample.id), label: 'El Sol y La Luna covers all 57 packet vocabulary entries and listed forms, expects Spanish, and tolerates small typos' });
       const storyQuestions = [...GUADALUPE_STORY_EASY, ...GUADALUPE_STORY_HARD];
       results.push({ ok: storyQuestions.every((item) => item.prompt && item.answer && item.distractors.length === 3 && new Set([item.answer,...item.distractors]).size === 4) && new Set(storyQuestions.map((item) => item.id)).size === 20, label: 'All 20 Spanish story questions have four distinct answer choices and stable IDs' });
       results.push({ ok: MODULES.find((m) => m.key === 'honors_ordinal_numbers')?.level === 2 && MODULES.find((m) => m.key === 'honors_test1_review')?.level === 2, label: 'Spanish 2 Honors modules are level 2 only' });
       const ordinalAnswers = buildAcceptableAnswerSet(['tercera']);
       results.push({ ok: ordinalAnswers.has(normalizeLoose('TERCERA')) && buildAcceptableAnswerSet(['tercer']).has(normalizeLoose('tercer')) && !buildAcceptableAnswerSet(['tercera']).has(normalizeLoose('tercero')), label: 'Ordinal gender agreement and contextual tercero/tercer forms are strict' });
       results.push({ ok: honorsRegularConjugate('hablar', 'preterite', '1s') === 'hablé' && honorsRegularConjugate('comer', 'imperfect', '1p') === 'comíamos' && honorsRegularConjugate('vivir', 'imperfect', '2p') === 'vivíais', label: 'Honors regular preterite/imperfect endings cover all six persons' });
+      results.push({ ok: buildAcceptableAnswerSet(undefined).size === 0 && buildAcceptableAnswerSet(['preterite']).has(normalizeLoose('preterite')), label: 'Answer-set construction safely handles questions without a typed-answer list' });
       results.push({ ok: buildAcceptableAnswerSet(['suddenly', 'all of a sudden']).has(normalizeLoose('all of a sudden')) && buildAcceptableAnswerSet(['normally', 'generally']).has(normalizeLoose('generally')), label: 'Honors vocabulary accepts natural English synonyms' });
       const ordinalSample = modules.honors_ordinal_numbers.generateQuestion(this);
       results.push({ ok: !!ordinalSample && ORDINAL_POOL.length > 12, label: 'Honors ordinal module uses its complete question pool' });
