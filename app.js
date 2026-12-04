@@ -3001,7 +3001,13 @@ mean/nice
   ].map(([term, answer], index, all) => {
     const wrong = all.filter(([, meaning]) => meaning !== answer).map(([, meaning]) => meaning);
     const offset = (index * 7) % wrong.length;
-    return { id: `sol-luna-vocab-${String(index + 1).padStart(2, '0')}`, prompt: `¿Qué significa <strong>${term}</strong>?`, answer, distractors: [wrong[offset], wrong[(offset + 1) % wrong.length], wrong[(offset + 2) % wrong.length]], category: 'vocabulary' };
+    const answerForms = answer.split(/\s*;\s*/).filter(Boolean);
+    const acceptedAnswers = [...new Set(answerForms.flatMap(form => {
+      const withoutArticle = form.replace(/^(?:the|a|an)\s+/i, '');
+      return [form, withoutArticle, ...(!/^(?:to\b|the\b|a\b|an\b)/i.test(form) ? [`the ${form}`] : [])];
+    }))];
+    if (term === 'lo que') acceptedAnswers.push('that witch', 'whitch');
+    return { id: `sol-luna-vocab-${String(index + 1).padStart(2, '0')}`, prompt: `¿Qué significa <strong>${term}</strong>?`, answer, acceptedAnswers, distractors: [wrong[offset], wrong[(offset + 1) % wrong.length], wrong[(offset + 2) % wrong.length]], category: 'vocabulary' };
   });
   const EL_SOL_Y_LA_LUNA_POOL = [...EL_SOL_Y_LA_LUNA_COMPREHENSION, ...EL_SOL_Y_LA_LUNA_VOCAB];
 
@@ -7051,7 +7057,9 @@ mean/nice
       const newModuleKeys = ['guadalupe_story_easy','guadalupe_story_hard','irregular_preterite_group2','test3_review','el_sol_y_la_luna_quiz'];
       results.push({ ok: newModuleKeys.every((key) => MODULES.some((module) => module.key === key) && !!modules[key] && !!this.$[`toggle_${key}`]), label: 'New Spanish 2 modules have registry entries, generators, and visible settings controls' });
       const solLunaSample = modules.el_sol_y_la_luna_quiz.generateQuestion(this);
-      results.push({ ok: EL_SOL_Y_LA_LUNA_COMPREHENSION.length === 20 && EL_SOL_Y_LA_LUNA_VOCAB.length === 40 && EL_SOL_Y_LA_LUNA_POOL.length === 60 && new Set(EL_SOL_Y_LA_LUNA_POOL.map((item) => item.id)).size === 60 && EL_SOL_Y_LA_LUNA_POOL.every((item) => item.prompt && item.answer && item.distractors.length === 3 && new Set([item.answer,...item.distractors]).size === 4) && EL_SOL_Y_LA_LUNA_COMPREHENSION[3].acceptedAnswers.includes('Nano.') && EL_SOL_Y_LA_LUNA_COMPREHENSION[4].acceptedAnswers.includes('Tecu.') && !!solLunaSample && EL_SOL_Y_LA_LUNA_POOL.some((item) => item.id === solLunaSample.id), label: 'El Sol y La Luna quiz has 20 comprehension and 40 vocabulary questions, stable IDs, and short-name answer aliases' });
+      const solLunaSilver = EL_SOL_Y_LA_LUNA_VOCAB.find((item) => item.answer === 'silver');
+      const solLunaLoQue = EL_SOL_Y_LA_LUNA_VOCAB.find((item) => item.prompt.includes('lo que'));
+      results.push({ ok: EL_SOL_Y_LA_LUNA_COMPREHENSION.length === 20 && EL_SOL_Y_LA_LUNA_VOCAB.length === 40 && EL_SOL_Y_LA_LUNA_POOL.length === 60 && new Set(EL_SOL_Y_LA_LUNA_POOL.map((item) => item.id)).size === 60 && EL_SOL_Y_LA_LUNA_POOL.every((item) => item.prompt && item.answer && item.distractors.length === 3 && new Set([item.answer,...item.distractors]).size === 4) && EL_SOL_Y_LA_LUNA_COMPREHENSION[3].acceptedAnswers.includes('Nano.') && EL_SOL_Y_LA_LUNA_COMPREHENSION[4].acceptedAnswers.includes('Tecu.') && solLunaSilver?.acceptedAnswers.includes('the silver') && solLunaLoQue?.acceptedAnswers.includes('that witch') && !!solLunaSample && EL_SOL_Y_LA_LUNA_POOL.some((item) => item.id === solLunaSample.id), label: 'El Sol y La Luna quiz accepts short names, natural articles, and common typo variants' });
       const storyQuestions = [...GUADALUPE_STORY_EASY, ...GUADALUPE_STORY_HARD];
       results.push({ ok: storyQuestions.every((item) => item.prompt && item.answer && item.distractors.length === 3 && new Set([item.answer,...item.distractors]).size === 4) && new Set(storyQuestions.map((item) => item.id)).size === 20, label: 'All 20 Spanish story questions have four distinct answer choices and stable IDs' });
       results.push({ ok: MODULES.find((m) => m.key === 'honors_ordinal_numbers')?.level === 2 && MODULES.find((m) => m.key === 'honors_test1_review')?.level === 2, label: 'Spanish 2 Honors modules are level 2 only' });
