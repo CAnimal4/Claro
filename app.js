@@ -112,6 +112,7 @@ window.LearningAppShared?.registerUpdate({id:'claro-test4-review-groups-2026-10'
     { key: 'ser_estar', name: 'Ser / Estar' },
     { key: 'gustar',    name: 'Gustar' },
     { key: 'dates',     name: 'Dates' },
+    { key: 'final_sol_vocab', name: 'Final · El Sol y la Luna', level: 2, category: 'Spanish 2 Honors' },
     { key: 'test_for_review', name: 'Test 4 Review', description: 'Group 1 and Group 2 irregular verbs: conjugations, usage, and meaning changes.', level: 2, category: 'Spanish 2 Honors' },
     { key: 'summer_time_words', name: 'Past-tense time words', level: 2, category: 'Summer Prep' },
     { key: 'summer_preterite', name: 'Preterite forms', level: 2, category: 'Summer Prep' },
@@ -130,6 +131,15 @@ window.LearningAppShared?.registerUpdate({id:'claro-test4-review-groups-2026-10'
     { key: 'honors_test1_review', name: 'Test 1 Review', description: 'Preterite, imperfect, past-tense vocabulary, tense choice, and verb translation.', level: 2, category: 'Spanish 2 Honors' },
     { key: 'honors_ordinal_numbers', name: 'Ordinal Numbers', description: 'First, second, third, and beyond — ordinal numbers, gender agreement, and real sentence practice.', level: 2, category: 'Spanish 2 Honors' }
   ];
+
+  for (const [key, name] of Object.entries({final_time:'Final · Time expressions',final_reflexive:'Final · Reflexive vocabulary',final_words:'Final · Question words and connectors',final_guadalupe:'Final · Guadalupe vocabulary',final_irregular:'Final · Irregular preterite',final_meanings:'Final · Past-tense meanings in context',final_meaning_words:'Final · Special past-tense meanings',final_special_verbs:'Final · Vestirse and dormirse'})) MODULES.push({key,name,level:2,category:'Spanish 2 Honors'});
+
+  for (const [key,name] of Object.entries({"final_reflexive_context": "Final · Reflexive use and pronouns", "final_activities": "Final · Activities and tenses", "final_pictures": "Final · Picture practice", "final_grammar": "Final · Optional grammar application", "final_mixed": "Final · Mixed review"})) MODULES.push({key,name,level:2,category:"Spanish 2 Honors"});
+
+  function syncFinalMaster(app) {
+    const master=document.getElementById('toggle_final_master');
+    if(master) master.checked=MODULES.some(module=>module.key.startsWith('final_') && app.state.settings.modulesEnabled[module.key]);
+  }
 
   // A shared module URL is an explicit selection snapshot; ordinary visits
   // continue to use the learner's saved settings.
@@ -2648,6 +2658,8 @@ mean/nice
           ser_estar: false,
           gustar: false,
           dates: false,
+          final_sol_vocab: false, final_reflexive_context:false, final_activities:false, final_pictures:false, final_grammar:false, final_mixed:false,
+          final_time:false, final_reflexive:false, final_words:false, final_guadalupe:false, final_irregular:false, final_meanings:false, final_meaning_words:false, final_special_verbs:false,
           test_for_review: true,
           summer_time_words: false,
           summer_preterite: false,
@@ -2703,6 +2715,17 @@ mean/nice
   }
 
 
+  function serializeFinalStudy(study) {
+    if (!study?.cycles) return null;
+    return {topicCounts:{...study.topicCounts},cycles:Object.fromEntries(Object.entries(study.cycles).map(([key,cycle])=>[key,{seen:[...cycle.seen],failed:[...cycle.failed],retried:[...cycle.retried]}]))};
+  }
+  function restoreFinalStudy(study) {
+    if (!study || !isPlainObject(study.cycles)) return null;
+    const counts=isPlainObject(study.topicCounts)?Object.fromEntries(Object.entries(study.topicCounts).slice(0,20).map(([key,n])=>[String(key).slice(0,80),Math.max(0,Math.min(100000,Number(n)||0))])):{};
+    const ids=value=>new Set(Array.isArray(value)?value.slice(0,1500).map(x=>String(x).slice(0,160)):[]);
+    const cycles=Object.fromEntries(Object.entries(study.cycles).slice(0,30).filter(([,v])=>isPlainObject(v)).map(([key,v])=>[String(key).slice(0,100),{seen:ids(v.seen),failed:ids(v.failed),retried:ids(v.retried)}]));
+    return {topicCounts:counts,cycles};
+  }
   function sanitizeSessionDraft(draft, classIdHint) {
     if (!isPlainObject(draft) || !isPlainObject(draft.session) || !isPlainObject(draft.question)) return null;
     const session = draft.session;
@@ -2724,6 +2747,7 @@ mean/nice
         perfectByItem: isPlainObject(session.perfectByItem) ? Object.fromEntries(Object.entries(session.perfectByItem).slice(0, 500).map(([k,v]) => [String(k).slice(0,160), Math.max(0, Math.min(2, Number(v)||0))])) : {},
         modules: Array.isArray(session.modules) ? session.modules.map(x => String(x).slice(0, 80)).slice(-30) : [],
         sectionCounts: isPlainObject(session.sectionCounts) ? session.sectionCounts : {},
+        finalStudy: serializeFinalStudy(restoreFinalStudy(session.finalStudy)),
         target: session.target != null && Number.isFinite(Number(session.target)) ? Number(session.target) : null
       },
       question: {
@@ -2740,6 +2764,7 @@ mean/nice
         studyMode: !!question.studyMode,
         number: question.number != null && Number.isFinite(Number(question.number)) ? Number(question.number) : null,
         requireAccentExact: !!question.requireAccentExact,
+        finalAnswers: Array.isArray(question.finalAnswers) ? question.finalAnswers.map(x=>String(x).slice(0,1000)).slice(0,40) : null, subjects: Array.isArray(question.subjects) ? question.subjects.map(x=>String(x).slice(0,40)).slice(0,8) : [], allowArticleDrop: ['english','spanish'].includes(question.allowArticleDrop) ? question.allowArticleDrop : null, accentSensitive: !!question.accentSensitive, finalCoverageKey: String(question.finalCoverageKey || '').slice(0,100), finalTopic: String(question.finalTopic || '').slice(0,100),
         differentTarget: !!question.differentTarget,
         targetAnswerNorm: String(question.targetAnswerNorm || '').slice(0, 1000),
         targetAnswerDisplay: String(question.targetAnswerDisplay || '').slice(0, 1000),
@@ -3447,6 +3472,250 @@ mean/nice
   const TEST2_SCENE_BATCHES = [];
   for(let start=0;start<TEST2_SCENES.length;start++) for(let size=2;size<=3;size++) if(start+size<=TEST2_SCENES.length){const items=TEST2_SCENES.slice(start,start+size);TEST2_SCENE_BATCHES.push({id:items.map((item)=>item.id).join('+'),items});}
   const TEST2_IRREGULAR_ITEMS = Object.entries(TEST2_IRREGULARS).flatMap(([verb, forms]) => Object.entries(forms).map(([person, answer]) => ({ id:`test2-irregular-${verb}-${person}`, verb, person, answer })));
+
+  const FINAL_SOL_POOL = [["el cuerpo", "the body"], ["celestial", "heavenly; celestial"], ["las huellas", "footprints; tracks"], ["un salón", "a large room; a hall; a ballroom"], ["un zorro", "a fox"], ["dar luz", "to give light; to give birth"], ["costar la vida", "to cost one's life"], ["echarse", "to throw oneself; to lie down"], ["la hoguera", "the bonfire"], ["los jóvenes", "the young people"], ["el dios", "the god"], ["felicitar", "to congratulate"], ["había", "there was; there were"], ["hubo", "there was; there were; there occurred"], ["habría", "there would be; there could be"], ["burlarse", "to make fun of"], ["tan...como", "as...as"], ["atreverse", "to dare"], ["ofrecer", "to offer"], ["discutir", "to discuss; to argue"], ["entre sí", "among themselves; with one another"], ["dijeron", "they said"], ["quisieron", "they wanted; they tried"], ["se había levantado", "he or she had gotten up; he had lifted himself"], ["los viejitos", "the little old people; the elderly people"], ["gritar", "to shout; to yell"], ["pedir", "to ask for; to request"], ["la mano", "the hand"], ["lo que", "what; that which"], ["quedar", "to remain; to stay"], ["dar/dadas", "to give; given"], ["ponerse a", "to begin to"], ["mayores", "older; greater"], ["menores", "younger; smaller"], ["el algodón", "cotton"], ["el oro", "gold"], ["la plata", "silver"], ["el fuego", "fire"], ["acercarse", "to approach; to come closer"], ["encender", "to light; to ignite"], ["retirarse", "to withdraw; to move away"], ["tratar de", "to try to"], ["hacia", "toward"], ["acostarse", "to lie down; to go to bed"], ["tranquilamente", "calmly; peacefully"], ["tocarle a uno", "to be one's turn"], ["tener vergüenza", "to be ashamed; to be embarrassed"], ["esperar", "to wait; to hope; to expect; to wish"], ["no había fuego", "there was no fire"], ["las luces", "the lights"], ["oscurecer", "to darken; to grow dark"], ["agarrar", "to grab"], ["un conejo/un conejito/una liebre", "a rabbit; a bunny; a hare"], ["arrojar", "to throw; to hurl"], ["tirar/lanzar/aventar", "to throw; to toss; to hurl"], ["pegar", "to hit; to strike; to stick; to give"], ["fijarse", "to notice; to pay attention; to pay close attention"]] .map(([sp,en], i) => ({id:`final-sol-${i+1}`, sp, en}));
+
+  // Final-only banks use stable IDs so they share Claro's progress and history.
+  const FINAL_BANKS = {};
+  const finalCards = (key, pairs) => { FINAL_BANKS[key] = pairs.map(([prompt, answer, variants=[]], i) => ({id:`${key}-${i+1}`, prompt, answer, variants})); };
+  finalCards('final_time', [...SUMMER_TIME_WORDS_POOL.map(x=>[x.sp,x.en, ({'cuando tenía quince años':['when I was fifteen','when I was fifteen years old'], 'cuando era un niño':['when I was a kid','when I was a child'], 'una vez':['once','one time'], 'de vez en cuando':['occasionally','sometimes'], 'era costumbre que…':['it was customary for'], 'todos los días':['every day'], 'cada día':['every day'], 'por fin':['at last'], 'de repente':['suddenly'], 'por lo general':['generally','normally'], 'de costumbre':['usually']})[x.sp] || []]), ['ayer por la mañana','yesterday morning'], ['ayer por la noche','yesterday evening; last night']]);
+  finalCards('final_reflexive', [
+    ['lavarse','to wash oneself'],['peinarse',"to comb one's hair"],['mirarse','to look at oneself'],['quedarse','to stay; to remain'],['quitarse','to take off'],['ducharse','to shower'],['vestirse','to get dressed'],['sentarse','to sit down'],['cortarse','to cut oneself'],['perderse','to get lost'],['romperse','to break; to fracture'],['maquillarse','to put on makeup'],['acostarse','to lie down; to go to bed'],['levantarse','to get up; to stand up'],['afeitarse','to shave'],['llamarse','to be called'],['despertarse','to wake up'],['ponerse','to put on'],['relajarse','to relax'],['bañarse','to bathe'],['irse','to leave; to go away'],['dormirse','to fall asleep'],['divertirse','to have fun'],['secarse','to dry oneself; to dry off'],['cepillarse','to brush']
+  ]);
+  finalCards('final_words', [
+    ['qué','what'],['quién','who'],['quiénes','who (plural)',['who']],['cuál','which; what'],['cuáles','which ones',['which']],['cuándo','when'],['dónde','where'],['adónde','where to'],['de dónde','where from'],['cómo','how'],['cuánto','how much'],['cuánta','how much (feminine)',['how much']],['cuántos','how many (masculine)',['how many']],['cuántas','how many (feminine)',['how many']],['por qué','why'],['porque','because'],['primeramente','first; firstly'],['luego','then'],['más tarde','later'],['después','afterward; then'],['finalmente','finally'],['por fin','finally; at last']
+  ]);
+  finalCards('final_guadalupe', [
+    ['la santa','the saint'],['patrona','patron'],['la gente','the people'],['basílica','basilica'],['desde','from; since'],['indio pobre','a financially poor Indian'],['pobre indio','an unfortunate Indian'],['la colina','the hill'],['la misa','Mass'],['de repente','suddenly'],['oler','to smell'],['una nube','a cloud'],['parada','stopped'],['el sendero','the trail; the path'],['ni qué decir','not even what to say'],['no tengas miedo',"don't be afraid"],['pedir','to ask for; to request'],['humilde','humble'],['ve/vaya','go'],['di/dile','say; tell him or her'],['el obispo','the bishop'],['edificar','to build'],['contar','to count; to tell'],['buen hombre','good man'],['uno/un','one; a'],['primero/primer','first'],['tercero/tercer','third'],['malo/mal','bad'],['grande/gran','big; great'],['confundido/a','confused'],['supo/saber','found out; to know'],['el cura','the priest'],['la cura','the cure'],['morirse','to die'],['siguiente','next; following'],['la bendición','the blessing'],['coger','to pick; to gather'],['crecer','to grow'],['los pies','the feet'],['cuidar','to take care of'],['la sorpresa','the surprise'],['sólo/solamente','only'],['cactos/nopales','cactus'],['un ramo','a bouquet'],['su tilma','his or her poncho'],['traer','to bring'],['prueba','evidence; proof'],['le traigo','I bring him or her'],['el retrato','the portrait'],['el mismo sitio','the same place'],['una capilla','a chapel; an altar'],['por encima/sobre','on top of; above'],['a plena vista','in plain sight'],['sorprendida/o','surprised']
+  ]);
+  for (const item of FINAL_BANKS.final_guadalupe) item.explanation = GUADALUPE_VOCAB_POOL.find(existing=>existing.sp===item.prompt)?.explanation || '';
+  FINAL_BANKS.final_irregular = [...Object.entries(TEST_FOR_REVIEW_GROUP1_FORMS),...Object.entries(GROUP2_FORMS)].flatMap(([verb,forms])=>[0,1,2,3,5].map(i=>({id:`final-irregular-${verb}-${i}`,prompt:`Conjugate ${verb} for ${GROUP2_PERSONS[i]} in the preterite.`,answer:forms[i],variants:[],direct:true,subjects:GROUP2_PERSONS[i].split('/').concat(i===2?['usted']:i===5?['ustedes']:[])})));
+  FINAL_BANKS.final_meanings = TEST_FOR_REVIEW_USAGE_ITEMS.filter(x=>['saber','poder','tener','querer'].includes(x.verb)).map(x=>({id:`final-${x.id}`,prompt:x.id==='tfr-use-saber-pret'?'Anoche, yo ___ la respuesta por primera vez (saber).':x.prompt,answer:x.answer,variants:[],direct:true,explanation:x.why}));
+  finalCards('final_meaning_words', [['sabía','knew'],['supe','found out'],['tenía','had'],['tuve','got; had'],['podía','could; was able to'],['pude','managed to; succeeded in'],['no pude','failed to; could not'],['quería','wanted'],['quise','tried'],['no quise','refused']]);
+  const finalPronouns=['me','te','se','nos','se'];
+  const finalSubjects=['yo','tú','él/ella/usted','nosotros','ellos/ellas/ustedes'];
+  const finalVerbForms={vestirse:{present:['visto','vistes','viste','vestimos','visten'],preterite:['vestí','vestiste','vistió','vestimos','vistieron'],imperfect:['vestía','vestías','vestía','vestíamos','vestían'],gerund:'vistiendo'},dormirse:{present:['duermo','duermes','duerme','dormimos','duermen'],preterite:['dormí','dormiste','durmió','dormimos','durmieron'],imperfect:['dormía','dormías','dormía','dormíamos','dormían'],gerund:'durmiendo'}};
+  FINAL_BANKS.final_special_verbs=[];
+  for (const [verb,forms] of Object.entries(finalVerbForms)) for(let i=0;i<5;i++) for(const tense of ['present','preterite','imperfect','present progressive','past progressive']) {
+    let answer,variants=[]; const pronoun=finalPronouns[i];
+    if(tense.includes('progressive')) { const estar=(tense==='present progressive'?['estoy','estás','está','estamos','están']:['estaba','estabas','estaba','estábamos','estaban'])[i]; answer=`${pronoun} ${estar} ${forms.gerund}`; const attached=forms.gerund.replace(/iendo$/,'iéndo')+pronoun; variants=[`${estar} ${attached}`]; }
+    else answer=`${pronoun} ${forms[tense][i]}`;
+    FINAL_BANKS.final_special_verbs.push({id:`final-special-${verb}-${i}-${tense}`,prompt:`Conjugate ${verb} for ${finalSubjects[i]} in the ${tense}. Include the reflexive pronoun.`,answer,variants,direct:true,subjects:finalSubjects[i].split('/')});
+  }
+  // Reverse recall uses explicit alternative answers where the class meanings overlap.
+  const finalTimeReverse = [
+    ['yesterday','ayer'],['last night','anoche',['ayer por la noche']],['last week','la semana pasada'],['last month','el mes pasado'],['this morning','esta mañana'],['always','siempre'],['almost always','casi siempre'],['normally','normalmente',['por lo general','de costumbre']],['occasionally','de vez en cuando',['a veces']],['frequently','frecuentemente',['con frecuencia']],['last summer','el verano pasado'],['when I was a kid','cuando era un niño',['cuando era una niña']],['when I was fifteen','cuando tenía quince años'],['when I lived in','cuando vivía en'],['the day before yesterday','anteayer'],['the night before last','anteanoche'],['three days ago','hace tres días'],['it was customary for','era costumbre que'],['yesterday afternoon','ayer por la tarde'],['yesterday morning','ayer por la mañana'],['once','una vez'],['the other day','el otro día'],['in February','en febrero'],['finally','por fin',['finalmente']],['one day per month','un día por mes'],['constantly','constantemente'],['every day','todos los días',['cada día']],['usually','de costumbre',['normalmente','por lo general']],['often','a menudo'],['sometimes','a veces',['de vez en cuando']],['suddenly','de repente']
+  ];
+  FINAL_BANKS.final_time.push(...finalTimeReverse.map(([en,answer,variants=[]],i)=>({id:`final-time-reverse-${i}`,prompt:`Translate into Spanish: ${en}.`,answer,variants,direct:true})));
+  FINAL_BANKS.final_grammar = FINAL_BANKS.final_grammar || [];
+  FINAL_BANKS.final_reflexive_context = [
+    ['Ana ___ lava las manos. (herself)','se'],['Yo ___ peino antes de salir.','me'],['Tú ___ despiertas temprano.','te'],['Nosotros ___ sentamos aquí.','nos'],['Ellos ___ visten para la fiesta.','se'],
+    ['Complete: ¡___ las manos! (wash your hands, tú affirmative)','lávate'],['Complete: No ___ las manos ahora. (wash your hands, tú negative)','te laves'],
+    ['Translate: I am going to get up early. Give the verb phrase.','voy a levantarme',['me voy a levantar']],['Translate: I am getting dressed. Give the verb phrase.','estoy vistiéndome',['me estoy vistiendo']],
+    ['In "Ana se lava", what function does se show?','action reflects back on the doer',['reflexive action']],['In "Ana se va", what can the pronoun signal?','a change in meaning',['meaning change']],['In "ellos se abrazan", what function does se show?','reciprocal action',['reciprocal']],['In "se venden libros", what function does se show?','passive se',['passive']],['In "se arrepiente", what kind of verb is arrepentirse?','inherently pronominal',['pronominal']],['Where can pronouns attach in the class MIP shortcut?','affirmative commands, infinitives and present participles',['commands infinitives participles','affirmative commands infinitives and gerunds']]
+  ].map(([prompt,answer,variants=[]],i)=>({id:`final-reflex-context-${i}`,prompt,answer,variants,direct:true}));
+  // Concept questions need plausible choices from the same lesson.
+  const finalConceptChoices = {
+    'final-reflex-context-9':['action reflects back on the doer','reciprocal action','passive se','a change in meaning'],
+    'final-reflex-context-10':['a change in meaning','reciprocal action','passive se','action reflects back on the doer'],
+    'final-reflex-context-11':['reciprocal action','passive se','a change in meaning','action reflects back on the doer'],
+    'final-reflex-context-12':['passive se','reciprocal action','a change in meaning','action reflects back on the doer'],
+    'final-reflex-context-13':['inherently pronominal','reciprocal','passive','negative command'],
+    'final-reflex-context-14':['affirmative commands, infinitives and present participles','negative commands only','all conjugated verbs','imperfect forms only']
+  };
+  for (const item of FINAL_BANKS.final_reflexive_context) if(finalConceptChoices[item.id]) item.choices=finalConceptChoices[item.id];
+  const finalReflexivePresent = {
+    lavarse:['lavo','lavas','lava','lavamos','lavan'],peinarse:['peino','peinas','peina','peinamos','peinan'],mirarse:['miro','miras','mira','miramos','miran'],quedarse:['quedo','quedas','queda','quedamos','quedan'],quitarse:['quito','quitas','quita','quitamos','quitan'],ducharse:['ducho','duchas','ducha','duchamos','duchan'],vestirse:['visto','vistes','viste','vestimos','visten'],sentarse:['siento','sientas','sienta','sentamos','sientan'],cortarse:['corto','cortas','corta','cortamos','cortan'],perderse:['pierdo','pierdes','pierde','perdemos','pierden'],romperse:['rompo','rompes','rompe','rompemos','rompen'],maquillarse:['maquillo','maquillas','maquilla','maquillamos','maquillan'],acostarse:['acuesto','acuestas','acuesta','acostamos','acuestan'],levantarse:['levanto','levantas','levanta','levantamos','levantan'],afeitarse:['afeito','afeitas','afeita','afeitamos','afeitan'],llamarse:['llamo','llamas','llama','llamamos','llaman'],despertarse:['despierto','despiertas','despierta','despertamos','despiertan'],ponerse:['pongo','pones','pone','ponemos','ponen'],relajarse:['relajo','relajas','relaja','relajamos','relajan'],bañarse:['baño','bañas','baña','bañamos','bañan'],irse:['voy','vas','va','vamos','van'],dormirse:['duermo','duermes','duerme','dormimos','duermen'],divertirse:['divierto','diviertes','divierte','divertimos','divierten'],secarse:['seco','secas','seca','secamos','secan'],cepillarse:['cepillo','cepillas','cepilla','cepillamos','cepillan']
+  };
+  for (const [verb,forms] of Object.entries(finalReflexivePresent)) forms.forEach((form,i)=>FINAL_BANKS.final_reflexive_context.push({id:`final-reflex-conjugation-${verb}-${i}`,prompt:`Complete in the present: ${finalSubjects[i]} ___ (${verb}). Include the pronoun.`,answer:`${finalPronouns[i]} ${form}`,variants:[],direct:true,subjects:finalSubjects[i].split('/')}));
+  const finalActivityClues=['sleeping','eating breakfast','jogging','diving','taking photos','bathing','showering','getting ready','relaxing','listening to music','lifting weights','studying','spending time with friends','reading the newspaper','playing the guitar','watching television','staying in bed','thinking about someone','cooking','walking','swimming','sweeping'];
+  const finalActivities = [
+    ['dormir','sleeps','duerme','durmió','dormía','durmiendo'],['desayunar','eats breakfast','desayuna','desayunó','desayunaba','desayunando'],['trotar','jogs','trota','trotó','trotaba','trotando'],['bucear','dives','bucea','buceó','buceaba','buceando'],['sacar fotos','takes photos','saca fotos','sacó fotos','sacaba fotos','sacando fotos'],['bañarse','bathes','se baña','se bañó','se bañaba','bañándose'],['ducharse','showers','se ducha','se duchó','se duchaba','duchándose'],['prepararse','gets ready','se prepara','se preparó','se preparaba','preparándose'],['relajarse','relaxes','se relaja','se relajó','se relajaba','relajándose'],['escuchar música','listens to music','escucha música','escuchó música','escuchaba música','escuchando música'],['levantar pesas','lifts weights','levanta pesas','levantó pesas','levantaba pesas','levantando pesas'],['estudiar','studies','estudia','estudió','estudiaba','estudiando'],['pasar tiempo con amigos','spends time with friends','pasa tiempo con amigos','pasó tiempo con amigos','pasaba tiempo con amigos','pasando tiempo con amigos'],['leer el periódico','reads the newspaper','lee el periódico','leyó el periódico','leía el periódico','leyendo el periódico'],['tocar la guitarra','plays guitar','toca la guitarra','tocó la guitarra','tocaba la guitarra','tocando la guitarra'],['mirar la televisión','watches television','mira la televisión','miró la televisión','miraba la televisión','mirando la televisión'],['quedarse en la cama','stays in bed','se queda en la cama','se quedó en la cama','se quedaba en la cama','quedándose en la cama'],['pensar en alguien','thinks about someone','piensa en alguien','pensó en alguien','pensaba en alguien','pensando en alguien'],['cocinar','cooks','cocina','cocinó','cocinaba','cocinando'],['caminar','walks','camina','caminó','caminaba','caminando'],['nadar','swims','nada','nadó','nadaba','nadando'],['barrer','sweeps','barre','barrió','barría','barriendo']
+  ];
+  FINAL_BANKS.final_activities=finalActivities.flatMap(([verb,english,pres,pret,imp,ger],i)=>[
+    ['¿Qué hace?',pres],['¿Qué hizo?',pret],['¿Qué hacía?',imp],['¿Qué estaba haciendo?',`estaba ${ger}`],['¿Qué está haciendo?',`está ${ger}`]
+  ].map(([question,answer],j)=>({id:`final-activity-${i}-${j}`,prompt:`${question} Subject: ${["ella","él","usted"][i%3]}. Activity: ${finalActivityClues[i]}. Use ${verb} and the tense in the question.`,answer,variants:(j>=3 && ger.endsWith('se'))?[`se ${j===3?'estaba':'está'} ${ger.replace('ándose','ando').replace('iéndose','iendo')}`]:[],direct:true,subjects:[['ella','él','usted'][i%3]],accentSensitive:j===1 && verb.split(' ')[0].replace(/se$/,'').endsWith('ar')})));
+  const finalPluralForms = [
+    ['duermen','durmieron','dormían'],['desayunan','desayunaron','desayunaban'],['trotan','trotaron','trotaban'],['bucean','bucearon','buceaban'],['sacan fotos','sacaron fotos','sacaban fotos'],['se bañan','se bañaron','se bañaban'],['se duchan','se ducharon','se duchaban'],['se preparan','se prepararon','se preparaban'],['se relajan','se relajaron','se relajaban'],['escuchan música','escucharon música','escuchaban música'],['levantan pesas','levantaron pesas','levantaban pesas'],['estudian','estudiaron','estudiaban'],['pasan tiempo con amigos','pasaron tiempo con amigos','pasaban tiempo con amigos'],['leen el periódico','leyeron el periódico','leían el periódico'],['tocan la guitarra','tocaron la guitarra','tocaban la guitarra'],['miran la televisión','miraron la televisión','miraban la televisión'],['se quedan en la cama','se quedaron en la cama','se quedaban en la cama'],['piensan en alguien','pensaron en alguien','pensaban en alguien'],['cocinan','cocinaron','cocinaban'],['caminan','caminaron','caminaban'],['nadan','nadaron','nadaban'],['barren','barrieron','barrían']
+  ];
+  finalActivities.forEach(([verb,english,pres,pret,imp,ger],i)=>{
+    const forms=[...finalPluralForms[i],`estaban ${ger}`,`están ${ger}`];
+    ['¿Qué hacen?','¿Qué hicieron?','¿Qué hacían?','¿Qué estaban haciendo?','¿Qué están haciendo?'].forEach((question,j)=>{
+      const variants=j>=3&&ger.endsWith('se')?[`se ${j===3?'estaban':'están'} ${ger.replace('ándose','ando').replace('iéndose','iendo')}`]:[];
+      FINAL_BANKS.final_activities.push({id:`final-activity-plural-${i}-${j}`,prompt:`${question} Subject: ${["ellos","ellas","ustedes"][i%3]}. Activity: ${finalActivityClues[i]}. Use ${verb} and the tense in the question.`,answer:forms[j],variants,direct:true,subjects:[['ellos','ellas','ustedes'][i%3]]});
+    });
+  });
+  // Equivalent descriptions keep the requested subject and tense.
+  const finalActivitySynonyms={
+    4:[['toma fotos','tomó fotos','tomaba fotos','estaba tomando fotos','está tomando fotos'],['toman fotos','tomaron fotos','tomaban fotos','estaban tomando fotos','están tomando fotos']],
+    15:[['ve la televisión','vio la televisión','veía la televisión','estaba viendo la televisión','está viendo la televisión'],['ven la televisión','vieron la televisión','veían la televisión','estaban viendo la televisión','están viendo la televisión']]
+  };
+  for (const [index,forms] of Object.entries(finalActivitySynonyms)) for (let plural=0;plural<2;plural++) for(let j=0;j<5;j++) {
+    const id=plural?`final-activity-plural-${index}-${j}`:`final-activity-${index}-${j}`;
+    const item=FINAL_BANKS.final_activities.find(x=>x.id===id); item.variants.push(forms[plural][j]);
+  }
+  // Each frame is independent of its position on the old class worksheet.
+  const FINAL_PICTURE_ACTIVITIES=[0,1,2,3,4,11,13,14,10];
+  FINAL_BANKS.final_pictures=FINAL_PICTURE_ACTIVITIES.flatMap((activity,frame)=>FINAL_BANKS.final_activities.filter(item=>new RegExp(`^final-activity-${activity}-[0-4]$`).test(item.id)).map(item=>({
+    ...item, id:item.id.replace('final-activity-','final-picture-'),
+    prompt:item.prompt.split(' Activity:')[0].replace(/Subject: (ella|él|usted)/,'Subject: él')+' Describe the pictured activity using the tense in the question.',
+    subjects:['él'], visual:{frame,description:finalActivityClues[activity]}, variants:[...item.variants]
+  })));
+  FINAL_BANKS.final_reflexive_context.push(...[
+    ['Complete the negative command: No ___ (irse, tú). Include the pronoun.','te vayas'],
+    ['María and Juan hug one another: Ellos ___ abrazan.','se'],
+    ['The books are sold here: Aquí ___ venden libros.','se'],
+    ['I put on my jacket: Yo ___ pongo la chaqueta.','me'],
+    ['We get dressed: Nosotros ___ vestimos.','nos']
+  ].map(([prompt,answer],i)=>({id:`final-reflex-more-${i}`,prompt,answer,variants:[],direct:true})));
+  FINAL_BANKS.final_guadalupe.push(...[
+    ['An Indian with little money: indio ___','pobre'],['An unfortunate Indian: ___ indio','pobre'],
+    ['The priest: el ___','cura'],['The cure: la ___','cura'],
+    ['A great man: un ___ hombre','gran'],['A large house: una casa ___','grande'],
+    ['The first boy: el ___ chico','primer'],['The first girl: la ___ chica','primera'],
+    ['The third boy: el ___ chico','tercer'],['The third girl: la ___ chica','tercera'],
+    ['A bad man: un ___ hombre','mal'],['A bad man: un hombre ___','malo']
+  ].map(([prompt,answer],i)=>({id:`final-guadalupe-context-${i}`,prompt,answer,variants:[],direct:true})));
+  const guadalupeChoiceGroups=[['pobre','rico','grande','siguiente'],['pobre','rico','grande','siguiente'],['cura','obispo','médico','joven'],['cura','misa','capilla','iglesia'],['gran','grande','primer','tercera'],['grande','gran','primer','tercer'],['primer','primero','primera','tercer'],['primera','primer','primero','tercer'],['tercer','tercero','tercera','primer'],['tercera','tercer','tercero','primer'],['mal','malo','bueno','gran'],['malo','mal','gran','primer']];
+  for(let i=0;i<guadalupeChoiceGroups.length;i++) FINAL_BANKS.final_guadalupe.find(x=>x.id===`final-guadalupe-context-${i}`).choices=guadalupeChoiceGroups[i];
+  FINAL_BANKS.final_reflexive_context.find(x=>x.id==='final-reflex-context-5').choices=['lávate','te lavas','lavarte','te laves'];
+  FINAL_BANKS.final_reflexive_context.find(x=>x.id==='final-reflex-context-6').choices=['te laves','lávate','te lavas','lavarte'];
+  FINAL_BANKS.final_reflexive_context.find(x=>x.id==='final-reflex-more-0').choices=['te vayas','vete','se va','vayamos'];
+  FINAL_BANKS.final_grammar = [
+    ...SUMMER_PRETERITE_POOL.slice(0,50).map(x=>({id:`final-grammar-${x.id}`,prompt:`Conjugate ${x.verb} for ${personLabel(x.person)} in the preterite.`,answer:conjugate(x.verb,'preterite',x.person),variants:[],direct:true,subjects:(PERSONS.find(p=>p.code===x.person)?.label||'').split('/'),accentSensitive:x.verb.endsWith('ar') && ['1s','3s'].includes(x.person)})),
+    ...SUMMER_IMPERFECT_POOL.slice(0,50).map(x=>({id:`final-grammar-${x.id}`,prompt:`Conjugate ${x.verb} for ${personLabel(x.person)} in the imperfect.`,answer:conjugate(x.verb,'imperfect',x.person),variants:[],direct:true,subjects:(PERSONS.find(p=>p.code===x.person)?.label||'').split('/')})),
+    ...SUMMER_TENSE_CHOICE_POOL.map(x=>({id:`final-grammar-${x.id}`,prompt:`Which tense fits? ${x.en} Clue: ${x.clue}`,answer:x.tense,variants:[],direct:true})),
+    ...['ser','ir','ver'].flatMap(verb=>PERSONS.map(person=>({id:`final-grammar-${verb}-${person.code}`,prompt:`Conjugate ${verb} for ${personLabel(person.code)} in the imperfect.`,answer:conjugate(verb,'imperfect',person.code),variants:[],direct:true,subjects:person.label.split('/')})))
+  ];
+
+  FINAL_BANKS.final_grammar.push(...[
+    ['Which past tense does the class Segment model represent?','preterite'],['Which past tense does the class Ray model represent?','imperfect'],['In WET, what does W stand for?','weather'],['In WET, what does E stand for?','emotion'],['In WET, what does T stand for?','time'],['Background description in the past generally uses which tense?','imperfect'],['A completed past event generally uses which tense?','preterite'],['Complete: Mientras yo ___ (estudiar), sonó el teléfono.','estudiaba'],['Complete: Ayer ella ___ (llegar) a casa a las ocho.','llegó'],['Weather in the past: It was sunny. Give the Spanish phrase.','hacía sol'],['Emotion in the past: We were happy. Give the Spanish phrase.','estábamos contentos'],['Time in the past: It was four thirty. Give the Spanish phrase.','eran las cuatro y media'],['Background thought: Yo ___ (pensar) en mi familia cuando sonó el teléfono.','pensaba']
+  ].map(([prompt,answer],i)=>({id:`final-grammar-concept-${i}`,prompt,answer,direct:true,accentSensitive:answer==='llegó',variants:answer==='estábamos contentos'?['estábamos contentas','estábamos felices']:answer==='eran las cuatro y media'?['eran las 4 y media','eran las 4:30']:[]})));
+  const FINAL_NAMES={final_time:'Final · Time expressions',final_reflexive:'Final · Reflexive vocabulary',final_words:'Final · Question words and connectors',final_guadalupe:'Final · Guadalupe vocabulary',final_irregular:'Final · Irregular preterite',final_meanings:'Final · Past-tense meanings in context',final_meaning_words:'Final · Special past-tense meanings',final_special_verbs:'Final · Vestirse and dormirse'};
+  Object.assign(FINAL_NAMES, {"final_reflexive_context": "Final · Reflexive use and pronouns", "final_activities": "Final · Activities and tenses", "final_pictures": "Final · Picture practice", "final_grammar": "Final · Optional grammar application", "final_mixed": "Final · Mixed review"});
+  FINAL_BANKS.final_sol_vocab = FINAL_SOL_POOL.map(item=>({id:item.id,prompt:item.sp,answer:item.en,variants:[]}));
+  FINAL_BANKS.final_sol_vocab.push(...[
+    ['In the story, the gods hablaron entre sí. What does entre sí mean here?','among themselves',['with one another']],
+    ['The gods se pusieron a hacer la ropa. What does se pusieron a mean here?','they began to',['they started to']],
+    ['Tecuciztécatl se retiró from the fire. What happened?','he withdrew',['he moved back','he retreated']],
+    ['Le tocó a Tecuciztécatl. What does le tocó mean here?','it was his turn'],
+    ['The god agarró un conejo. What did he do to the rabbit?','he grabbed it',['he grabbed the rabbit']],
+    ['The god arrojó the rabbit al cielo. What did he do?','he threw it',['he threw the rabbit']],
+    ['In lo que quedaba de mi vida, what does quedaba mean?','remained',['was left']],
+    ['In las felicitaciones dadas a Nanoatzin, what does dadas mean?','given']
+  ].map(([prompt,answer,variants=[]],i)=>({id:`final-sol-context-${i}`,prompt,answer,variants,direct:true})));
+  const solContextChoices=[
+    ['among themselves','before the ceremony','toward the fire','afterward'],
+    ['they began to','they stopped','they refused to','they finished'],
+    ['he withdrew','he entered','he fell asleep','he shouted'],
+    ['it was his turn','he was afraid','he offered his life','he went away'],
+    ['he grabbed it','he released it','he threw it','he followed it'],
+    ['he threw it','he caught it','he hid it','he followed it'],
+    ['remained','began','disappeared','arrived'],
+    ['given','taken','forgotten','hidden']
+  ];
+  for(let i=0;i<solContextChoices.length;i++) FINAL_BANKS.final_sol_vocab.find(x=>x.id===`final-sol-context-${i}`).choices=solContextChoices[i];
+  FINAL_BANKS.final_words.push(...[
+    ['Complete the question: ¿___ llegaste tarde? (why)','por qué'],['Complete the answer: Llegué tarde ___ perdí el autobús. (because)','porque'],['Complete: ¿___ vive Ana? (where)','dónde'],['Complete: ¿___ vas? (where to)','adónde'],['Complete: ¿___ eres? (where from)','de dónde']
+  ].map(([prompt,answer],i)=>({id:`final-question-context-${i}`,prompt,answer,variants:[],direct:true})));
+  // These are adjustable study proportions, not counts supplied by the teacher.
+  const FINAL_MIX_TOPICS = [
+    {key:'time',weight:10,banks:['final_time']},
+    {key:'reflexive',weight:16,banks:['final_reflexive','final_reflexive_context']},
+    {key:'irregular',weight:14,banks:['final_irregular','final_meanings','final_meaning_words']},
+    {key:'special_verbs',weight:10,banks:['final_special_verbs']},
+    {key:'words',weight:10,banks:['final_words']},
+    {key:'activities',weight:12,banks:['final_activities','final_pictures']},
+    {key:'sol',weight:14,banks:['final_sol_vocab']},
+    {key:'guadalupe',weight:14,banks:['final_guadalupe']}
+  ];
+  const FINAL_GRAMMAR_TOPIC = {key:'grammar',weight:10,banks:['final_grammar']};
+  FINAL_BANKS.final_mixed = FINAL_MIX_TOPICS.flatMap(topic => topic.banks.flatMap(key => FINAL_BANKS[key].map(item => ({...item, variants:[...item.variants], finalTopic:topic.key})))).reduce((result,item)=>{
+    const prior=result.find(other=>other.prompt===item.prompt && !!other.direct===!!item.direct && (!item.direct || other.answer===item.answer));
+    if (prior && !item.direct) prior.variants=[...new Set([...prior.variants,...item.answer.split(';').map(x=>x.trim()),...item.variants])];
+    else if (!prior) result.push(item);
+    return result;
+  },[]);
+
+  function finalPickItem(app,key) {
+    const hidden=app.state.hiddenItems||{};
+    const session=app.activeSession;
+    const study=session ? (session.finalStudy ||= {topicCounts:{},cycles:{}}) : {topicCounts:{},cycles:{}};
+    let pool=FINAL_BANKS[key], scope=key;
+    if (key==='final_mixed') {
+      const topics=[...FINAL_MIX_TOPICS];
+      if (app.state.settings.modulesEnabled.final_grammar) topics.push(FINAL_GRAMMAR_TOPIC);
+      const candidates=topics.map(topic=>({topic,items:(topic.key==='grammar'?FINAL_BANKS.final_grammar:FINAL_BANKS.final_mixed.filter(x=>x.finalTopic===topic.key)).filter(item=>!hidden[item.id])})).filter(x=>x.items.length);
+      if (!candidates.length) return null;
+      // Weighted fair selection keeps short sessions balanced without making a large bank dominate.
+      const min=Math.min(...candidates.map(x=>(study.topicCounts[x.topic.key]||0)/x.topic.weight));
+      const tied=candidates.filter(x=>(study.topicCounts[x.topic.key]||0)/x.topic.weight===min);
+      const choice=tied[Math.floor(Math.random()*tied.length)];
+      study.topicCounts[choice.topic.key]=(study.topicCounts[choice.topic.key]||0)+1;
+      pool=choice.items; scope=`mixed:${choice.topic.key}`;
+    }
+    const available=pool.filter(item=>!hidden[item.id]); if (!available.length) return null;
+    const cycle=study.cycles[scope] ||= {seen:new Set(),failed:new Set(),retried:new Set()};
+    let eligible=available.filter(item=>!cycle.seen.has(item.id) || (cycle.failed.has(item.id)&&!cycle.retried.has(item.id)));
+    if (!eligible.length) {cycle.seen.clear();cycle.failed.clear();cycle.retried.clear();eligible=available;}
+    const recent=new Set((app.finalRecentIds||[]).slice(-6));
+    const fresh=eligible.filter(item=>!recent.has(item.id)); if(fresh.length) eligible=fresh;
+    const scores=app.state.itemScores||{}, stats=app.state.userStats||{};
+    const weights=eligible.map(item=>{
+      const prior=stats[item.id]; const score=scores[item.id];
+      if(cycle.failed.has(item.id)&&!cycle.retried.has(item.id)) return 6;
+      if(!prior || !prior.attempts) return 4;
+      return Math.max(1,6-(Number.isFinite(score)?score:2));
+    });
+    let draw=Math.random()*weights.reduce((a,b)=>a+b,0), chosen=eligible[eligible.length-1];
+    for(let i=0;i<eligible.length;i++){draw-=weights[i];if(draw<0){chosen=eligible[i];break;}}
+    if(cycle.seen.has(chosen.id)) cycle.retried.add(chosen.id);
+    cycle.seen.add(chosen.id);
+    return {item:chosen,scope};
+  }
+  function finalNormalize(value) {
+    return String(value||'').toLocaleLowerCase().normalize('NFD').replace(/\u0301/g,'').normalize('NFC').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();
+  }
+  function finalQuestion(app,key) {
+    const picked=finalPickItem(app,key); if(!picked)return null; const {item,scope}=picked;
+    const answers=item.direct?[item.answer,...item.variants]:[...item.answer.split(';').map(x=>x.trim()),...item.variants];
+    // Curated spelling variants apply only to English vocabulary responses.
+    if (!item.direct) for (const answer of [...answers]) {
+      const aliases={yesterday:['yesturday'],frequently:['frecuently','frequenty'],occasionally:['ocasionally','ocassionally'],normally:['normaly'],finally:['finaly'],suddenly:['sudddenly']};
+      answers.push(...(aliases[answer.toLowerCase()]||[]));
+    }
+    const source=key==='final_mixed' ? (scope==='mixed:grammar'?FINAL_BANKS.final_grammar:FINAL_BANKS.final_mixed.filter(other=>other.finalTopic===item.finalTopic)) : FINAL_BANKS[key];
+    // Draw conjugation distractors from comparable forms so choices practice the intended skill.
+    let comparable=source;
+    const activity=item.id.match(/^final-(activity|picture)-(plural-)?(\d+)-(\d+)$/);
+    const reflex=item.id.match(/^final-reflex-conjugation-(.+)-(\d)$/);
+    const special=item.id.match(/^final-special-(.+)-(\d)-(.*)$/);
+    const irregular=item.id.match(/^final-irregular-(.+)-(\d)$/);
+    const regular=item.id.match(/^final-grammar-summer-(preterite|imperfect)-(.+)-(1s|2s|3s|1p|3p)$/);
+    if(activity) comparable=source.filter(x=>x.id.startsWith(`final-${activity[1]}-${activity[2]||''}${activity[3]}-`));
+    else if(reflex) comparable=source.filter(x=>x.id.startsWith(`final-reflex-conjugation-${reflex[1]}-`));
+    else if(special) comparable=source.filter(x=>x.id.startsWith(`final-special-${special[1]}-${special[2]}-`));
+    else if(irregular) comparable=source.filter(x=>x.id.startsWith(`final-irregular-${irregular[1]}-`));
+    else if(regular) comparable=source.filter(x=>x.id.startsWith(`final-grammar-summer-${regular[1]}-${regular[2]}-`));
+    else if(item.id.startsWith('final-time-reverse-')) comparable=source.filter(x=>x.id.startsWith('final-time-reverse-'));
+    const exclusions=new Set(answers.map(finalNormalize));
+    const possible=pool=>[...new Set(pool.filter(other=>other.id!==item.id && !!other.direct===!!item.direct && !other.answer.split(';').some(part=>exclusions.has(finalNormalize(part)))).map(other=>other.answer))];
+    const distractors=shuffle(possible(comparable)).slice(0,activity?.[1]==='picture'?1:3);
+    if(activity?.[1]==='picture') {
+      const sameTense=source.filter(other=>{const match=other.id.match(/^final-picture-(\d+)-(\d+)$/);return match && match[1]!==activity[3] && match[2]===activity[4];});
+      for(const answer of shuffle(possible(sameTense))) if(distractors.length<3 && !distractors.includes(answer))distractors.push(answer);
+    }
+    // Some forms coincide; use other questions in the section if more choices are needed.
+    for(const answer of shuffle(possible(source))) if(distractors.length<3 && !distractors.includes(answer))distractors.push(answer);
+    let options=item.choices ? [...item.choices] : [item.answer,...distractors];
+    if (/^final-reflex-context-[0-4]$/.test(item.id) || /^final-reflex-more-[1-4]$/.test(item.id)) options=['me','te','se','nos'];
+    if (['final-grammar-concept-2','final-grammar-concept-3','final-grammar-concept-4'].includes(item.id)) options=['weather','emotion','time'];
+    if(item.id.startsWith('final-question-context-')) options=[item.answer,...shuffle(['por qué','porque','dónde','adónde','de dónde'].filter(x=>x!==item.answer)).slice(0,3)];
+    if(item.id.startsWith('final-grammar-summer-choice-') || ['final-grammar-concept-0','final-grammar-concept-1','final-grammar-concept-5','final-grammar-concept-6'].includes(item.id)) options=['preterite','imperfect'];
+    options=shuffle(options);
+    const picture=item.visual ? `<div class="final-activity-picture" role="img" aria-label="Picture: ${escapeHtml(item.visual.description)}" style="background-position:${(item.visual.frame%3)*50}% ${Math.floor(item.visual.frame/3)*50}%"></div>` : '';
+    return {module:key,id:item.id,finalCoverageKey:scope,finalTopic:item.finalTopic||null,mode:'text',prompt:item.direct?`${escapeHtml(item.prompt)}${picture}`:`What does <strong>${escapeHtml(item.prompt)}</strong> mean?`,expectedDisplay:item.answer,acceptable:buildAcceptableAnswerSet(answers),finalAnswers:answers,subjects:item.subjects||[],allowArticleDrop:!item.direct?'english':item.id.startsWith('final-time-reverse-')?'spanish':null,accentSensitive:item.accentSensitive,options,correctIndex:options.indexOf(item.answer),explanation:item.explanation||''};
+  }
 
   const modules = {
     test2_review: {
@@ -4234,6 +4503,7 @@ mean/nice
     init() {
       try {
         this.cacheDom();
+        for (const key of Object.keys(FINAL_NAMES)) this.$[`toggle_${key}`] = document.getElementById(`toggle_${key}`);
         this.organizeModuleSettings();
         this.ensureAriaLabels();
       // Load state
@@ -4501,6 +4771,7 @@ mean/nice
         toggle_ser_estar: $('toggle_ser_estar'),
         toggle_gustar: $('toggle_gustar'),
         toggle_dates: $('toggle_dates'),
+        toggle_final_sol_vocab: $('toggle_final_sol_vocab'),
         toggle_summer_time_words: $('toggle_summer_time_words'),
         toggle_summer_preterite: $('toggle_summer_preterite'),
         toggle_summer_imperfect: $('toggle_summer_imperfect'),
@@ -4782,6 +5053,14 @@ mean/nice
         }
         el.addEventListener('change', () => {
           this.state.settings.modulesEnabled[key] = !!el.checked;
+          if (key.startsWith('final_') && el.checked && key !== 'final_grammar') {
+            const disable = key === 'final_mixed'
+              ? MODULES.filter(m=>m.key.startsWith('final_') && m.key!=='final_mixed' && m.key!=='final_grammar').map(m=>m.key)
+              : ['final_mixed'];
+            for(const other of disable) { this.state.settings.modulesEnabled[other]=false; if(this.$['toggle_'+other])this.$['toggle_'+other].checked=false; }
+            if(disable.includes(this.soloMode)) this.soloMode=null;
+          }
+          syncFinalMaster(this);
           // If user disables current solo module, clear solo
           if (!this.state.settings.modulesEnabled[key] && this.soloMode === key) this.soloMode = null;
           this.ensureModuleAvailability();
@@ -4803,6 +5082,18 @@ mean/nice
         });
       };
       for (const m of MODULES) moduleToggle(m.key);
+      document.getElementById('toggle_final_master')?.addEventListener('change', e=>{
+        const keys=MODULES.filter(m=>m.key.startsWith('final_')).map(m=>m.key);
+        if(e.target.checked) {
+          if(!keys.some(key=>this.state.settings.modulesEnabled[key])) this.state.settings.modulesEnabled.final_mixed=true;
+        } else {
+          for(const key of keys) this.state.settings.modulesEnabled[key]=false;
+          if(keys.includes(this.soloMode))this.soloMode=null;
+        }
+        this.ensureModuleAvailability(); this.refreshSettingsUI(); this.saveSoon();
+        this.updateCountsRow(); this.updateHiddenCountLabel(); this.updateHomeSummary();
+        if(this.currentQuestion?.module.startsWith('final_') && !this.state.settings.modulesEnabled[this.currentQuestion.module]) this.nextQuestion({keepFeedback:false});
+      });
       this.$.testForReviewMode?.addEventListener('change', () => {
         this.testForReviewMode = this.$.testForReviewMode.value;
         this.state.settings.testForReviewMode = this.testForReviewMode;
@@ -5046,6 +5337,7 @@ mean/nice
         if (!el) continue;
         el.checked = !!this.state.settings.modulesEnabled[m.key];
       }
+      syncFinalMaster(this);
       if (this.$.testForReviewMode) this.$.testForReviewMode.value = this.testForReviewMode || 'easy';
       if (this.$.elSolYLunaContentMode) this.$.elSolYLunaContentMode.value = this.state.moduleChoices.elSolYLunaContentMode || 'mixed';
       if (this.$.toggle_mayo_madness) this.$.toggle_mayo_madness.checked = !!this.state.settings.mayoMadnessEnabled;
@@ -5354,6 +5646,8 @@ mean/nice
     getEnabledModules() {
       const list = MODULES.filter(m => this.isModuleInCurrentLevel(m)).map(m => m.key).filter(k => this.isModulePracticeEnabled(k));
 
+      if (list.includes('final_mixed') && list.includes('final_grammar')) list.splice(list.indexOf('final_grammar'),1);
+
       if (this.soloMode === MAYO_MADNESS_KEY) {
         const mayoList = this.getEnabledMayoMadnessModules();
         if (mayoList.length) return mayoList;
@@ -5430,6 +5724,8 @@ mean/nice
 
     getModuleCounts(moduleKey) {
       const hidden = this.state.hiddenItems;
+      if (FINAL_BANKS[moduleKey]) { const pool=FINAL_BANKS[moduleKey]; return {total:pool.length,available:pool.filter(item=>!hidden[item.id]).length}; }
+      if (moduleKey === "final_sol_vocab") { const available = FINAL_SOL_POOL.filter(item => !hidden[item.id]).length; return {total: FINAL_SOL_POOL.length, available}; }
 
       if (moduleKey === 'numbers') {
         const { min, max } = this.getNumbersRange();
@@ -5766,6 +6062,7 @@ mean/nice
       const priorDraft = this.state.activeSessionDrafts?.[classId];
       if (priorDraft) this.archiveSessionDraft(priorDraft);
       if (this.state.activeSessionDrafts) delete this.state.activeSessionDrafts[classId];
+      this.finalRecentIds = [];
       this.activeSession = {
         id: `session-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         level: this.currentLevel === 'spanish2' ? 'spanish2' : 'spanish1',
@@ -5801,7 +6098,7 @@ mean/nice
           answered: session.answered, correct: session.correct, incorrect: session.incorrect,
           currentStreak: session.currentStreak, bestStreak: session.bestStreak,
           masteredItems: [...(session.masteredItems || [])], perfectByItem: session.perfectByItem || {},
-          modules: [...(session.modules || [])], sectionCounts: session.sectionCounts || {}, target: session.target
+          modules: [...(session.modules || [])], sectionCounts: session.sectionCounts || {}, finalStudy: serializeFinalStudy(session.finalStudy), target: session.target
         },
         question: {
           id: question.id, module: question.module, mode: question.mode, prompt: question.prompt,
@@ -5810,6 +6107,7 @@ mean/nice
           answerVariants: question.answerVariants || [], studyMode: !!question.studyMode, number: question.number,
           acceptableTime: question.acceptableTime ? [...question.acceptableTime] : [],
           requireAccentExact: !!question.requireAccentExact, differentTarget: !!question.differentTarget,
+          finalAnswers: question.finalAnswers || null, subjects: question.subjects || [], allowArticleDrop: question.allowArticleDrop || null, accentSensitive: !!question.accentSensitive, finalCoverageKey: question.finalCoverageKey || null, finalTopic: question.finalTopic || null,
           targetAnswerNorm: question.targetAnswerNorm, targetAnswerDisplay: question.targetAnswerDisplay,
           studyItem: question.studyItem || null
         },
@@ -5840,11 +6138,11 @@ mean/nice
       const classId = this.currentClass || 'spanish1b';
       const draft = this.state.pausedPracticeSessions?.find(item => item?.session?.id === sessionId)
         || (this.state.activeSessionDrafts?.[classId]?.session?.id === sessionId ? this.state.activeSessionDrafts[classId] : null);
-      if (!draft?.question || !draft?.session || !modules[draft.question.module]) return false;
+      if (!draft?.question || !draft?.session || (!modules[draft.question.module] && !FINAL_BANKS[draft.question.module])) return false;
       this.state.pausedPracticeSessions = (this.state.pausedPracticeSessions || []).filter(item => item?.session?.id !== sessionId);
       this.state.activeSessionDrafts ||= {};
       this.state.activeSessionDrafts[classId] = draft;
-      this.activeSession = { ...draft.session, modules: new Set(draft.session.modules || []), masteredItems: new Set(draft.session.masteredItems || []), perfectByItem: { ...(draft.session.perfectByItem || {}) } };
+      this.activeSession = { ...draft.session, modules: new Set(draft.session.modules || []), masteredItems: new Set(draft.session.masteredItems || []), perfectByItem: { ...(draft.session.perfectByItem || {}) }, finalStudy: restoreFinalStudy(draft.session.finalStudy) };
       this.soloMode = draft.soloMode && this.isModulePracticeEnabled(draft.soloMode) ? draft.soloMode : null;
       this.currentQuestion = {
         ...draft.question,
@@ -6001,6 +6299,8 @@ mean/nice
       if(this.sessionQuestionRecorded)return;this.sessionQuestionRecorded=true;
       if(!this.activeSession)this.startPracticeSession();const session=this.activeSession;session.answered++;
       if(correct){session.correct++;session.currentStreak++;session.bestStreak=Math.max(session.bestStreak,session.currentStreak);}else{session.incorrect++;session.currentStreak=0;}
+      const q=this.currentQuestion;
+      if (!correct && q?.finalCoverageKey) session.finalStudy?.cycles[q.finalCoverageKey]?.failed.add(q.id);
       if(this.currentQuestion?.module)session.modules.add(this.currentQuestion.module);
       const totals=this.state.lifetimeStats||(this.state.lifetimeStats={answered:0,correct:0,currentStreak:0,bestStreak:0});totals.answered++;if(correct){totals.correct++;totals.currentStreak++;totals.bestStreak=Math.max(totals.bestStreak,totals.currentStreak);}else totals.currentStreak=0;
       const cls=this.currentClass||'spanish1b',perClass=this.__classStats?.[cls]||(this.__classStats[cls]={answered:0,correct:0,currentStreak:0,bestStreak:0,sessions:0});perClass.answered++;if(correct){perClass.correct++;perClass.currentStreak++;perClass.bestStreak=Math.max(perClass.bestStreak,perClass.currentStreak);}else perClass.currentStreak=0;
@@ -6321,6 +6621,7 @@ mean/nice
 
       // Recency buffer
       this.pushRecent(q.module, q.id);
+      if(q.module.startsWith('final_')) { this.finalRecentIds ||= []; this.finalRecentIds.push(q.id); if(this.finalRecentIds.length>6)this.finalRecentIds.shift(); }
 
       this.updateSoloButtonsDisabled();
       this.updateCountsRow();
@@ -6356,6 +6657,7 @@ mean/nice
         else if (moduleKey === 'commands') question = this.generateCommandQuestion();
         else if (moduleKey === 'reflexive') question = this.generateReflexiveQuestion();
         else if (moduleKey === 'tenses') question = this.generateTensesQuestion();
+        else if (FINAL_BANKS[moduleKey]) question = finalQuestion(this,moduleKey);
         else if (modules[moduleKey] && typeof modules[moduleKey].generateQuestion === 'function') question = modules[moduleKey].generateQuestion(this);
       } finally {
         for (const id of tempHidden) delete this.state.hiddenItems[id];
@@ -6992,7 +7294,22 @@ mean/nice
           return;
         }
 
-        if (q.requireAccentExact) {
+        if (q.finalAnswers) {
+          const response=finalNormalize(user);
+          correct=q.finalAnswers.some(answer=>{
+            const a=finalNormalize(answer);
+            const article=q.allowArticleDrop==='english'?/^(the|a|an|to) /:q.allowArticleDrop==='spanish'?/^(el|la|los|las|un|una|unos|unas) /:null;
+            const subject=q.subjects.find(name=>response===`${finalNormalize(name)} ${a}`);
+            const matches=response===a || !!subject || !!article && response===a.replace(article, "");
+            if (!matches || !q.accentSensitive) return matches;
+            // Require only the accent on the tested conjugation; other accents may be omitted.
+            const exact=value=>String(value||'').toLocaleLowerCase().normalize('NFC').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();
+            const expected=exact(answer).split(' '), entered=exact(user).split(' ');
+            if (subject) entered.shift();
+            const verbIndex=expected[0]==='se'?1:0;
+            return entered[verbIndex]===expected[verbIndex];
+          });
+        } else if (q.requireAccentExact) {
           const exact = (value) => cleanText(value).toLocaleLowerCase().normalize('NFC').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
           correct = exact(user) === exact(q.expectedDisplay);
         } else if (q.expectedDisplay && /\b[^\s/]+[oa]\/([oa])\b/i.test(q.expectedDisplay)) {
@@ -7041,6 +7358,10 @@ mean/nice
       if (q.module === 'numbers' && !q.studyMode) this.$.nextNumbersBtn.disabled = !correct;
       else this.$.nextQBtn.disabled = !correct;
       this.saveSoon();
+      if (correct && q.module.startsWith('final_')) {
+        const completed=q;
+        setTimeout(()=>{ if(this.currentQuestion===completed && this.answered) this.nextQuestion({keepFeedback:false}); }, 900);
+      }
     },
 
     bumpStats(id, correct) {

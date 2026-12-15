@@ -55,7 +55,7 @@ Developer note:
   <link rel="stylesheet" href="shared-ui.css?v=20261112-claro2-3" />
   <link rel="stylesheet" href="app-modifiers.css?v=20261003-claro-refresh-1" />
   <link rel="stylesheet" href="style-shared.css?v=20260927-previous-review-1" />
-  <link rel="stylesheet" href="claro-refresh.css?v=20261201-tour-welcome-2" />
+  <link rel="stylesheet" href="claro-refresh.css?v=20261215-final-4" />
   <style>
     .brand-switcher-button{min-height:48px;padding:0 2px;line-height:1.1}.brand-switcher-button .brand-mark{width:42px;height:42px}.claro-brand-copy{display:grid;line-height:1.1;text-align:left}.brand-switcher-button #brandName{font-size:1.15rem}.brand-switcher-button #headerLevel{display:block;font-size:.77rem;color:var(--muted);font-weight:700}.brand-switcher-button .brand-separator{display:none}.claro-chevron{margin-left:3px;color:var(--muted);font-size:1.2rem;line-height:1;transform:translateY(-2px)}.modules-btn{width:auto!important;min-width:80px;padding:0 13px!important;font-size:.78rem!important;font-weight:900!important}.brand .subtitle[hidden]{display:none!important}
   </style>
@@ -492,6 +492,34 @@ Developer note:
         <summary>Spanish 2 Honors <span class="summary-note">Spanish 2</span></summary>
         <div class="accordion-inner">
           <p class="settings-section-intro">Past-tense preparation from your Spanish 2 Honors summer packet.</p>
+          <section class="final-review-group" aria-labelledby="finalReviewTitle">
+            <div class="toggle final-review-header">
+              <div><div class="label" id="finalReviewTitle">Semester 1 Final</div><div class="desc">Balanced mixed review or focused practice.</div></div>
+              <label><input type="checkbox" id="toggle_final_master" aria-label="Toggle Semester 1 Final review" /><span class="switch" aria-hidden="true"></span></label>
+            </div>
+            <details class="final-review-details"><summary>Choose final review topics</summary>
+              <div class="final-review-topics">
+                <h3 class="final-topic-heading">Start here</h3>
+                <div class="toggle"><div><div class="label">Mixed review</div><div class="desc">A balanced mix of the final topics.</div></div><label><input type="checkbox" id="toggle_final_mixed" aria-label="Toggle Mixed review" /><span class="switch" aria-hidden="true"></span></label></div>
+                <h3 class="final-topic-heading">Vocabulary</h3>
+                <div class="toggle"><div><div class="label">Time words</div><div class="desc">Ayer, siempre, and other time clues.</div></div><label><input type="checkbox" id="toggle_final_time" aria-label="Toggle Time words" /><span class="switch" aria-hidden="true"></span></label></div>
+                <div class="toggle"><div><div class="label">Reflexive verbs</div><div class="desc">Meanings of all 25 class verbs.</div></div><label><input type="checkbox" id="toggle_final_reflexive" aria-label="Toggle Reflexive verbs" /><span class="switch" aria-hidden="true"></span></label></div>
+                <div class="toggle"><div><div class="label">Question words & connectors</div><div class="desc">Ask questions and connect ideas.</div></div><label><input type="checkbox" id="toggle_final_words" aria-label="Toggle Question words & connectors" /><span class="switch" aria-hidden="true"></span></label></div>
+                <div class="toggle"><div><div class="label">El Sol y la Luna</div><div class="desc">The 57 class vocabulary entries.</div></div><label><input type="checkbox" id="toggle_final_sol_vocab" aria-label="Toggle El Sol y la Luna" /><span class="switch" aria-hidden="true"></span></label></div>
+                <div class="toggle"><div><div class="label">La Virgen de Guadalupe</div><div class="desc">Story vocabulary and word meanings.</div></div><label><input type="checkbox" id="toggle_final_guadalupe" aria-label="Toggle La Virgen de Guadalupe" /><span class="switch" aria-hidden="true"></span></label></div>
+                <h3 class="final-topic-heading">Verbs & grammar</h3>
+                <div class="toggle"><div><div class="label">Irregular preterite</div><div class="desc">The two marked verb groups.</div></div><label><input type="checkbox" id="toggle_final_irregular" aria-label="Toggle Irregular preterite" /><span class="switch" aria-hidden="true"></span></label></div>
+                <div class="toggle"><div><div class="label">Special past meanings</div><div class="desc">Sabía vs. supe, quería vs. quise, and more.</div></div><label><input type="checkbox" id="toggle_final_meaning_words" aria-label="Toggle Special past meanings" /><span class="switch" aria-hidden="true"></span></label></div>
+                <div class="toggle"><div><div class="label">Past meanings in sentences</div><div class="desc">Choose forms using context.</div></div><label><input type="checkbox" id="toggle_final_meanings" aria-label="Toggle Past meanings in sentences" /><span class="switch" aria-hidden="true"></span></label></div>
+                <div class="toggle"><div><div class="label">Vestirse & dormirse</div><div class="desc">Five tenses and reflexive pronouns.</div></div><label><input type="checkbox" id="toggle_final_special_verbs" aria-label="Toggle Vestirse & dormirse" /><span class="switch" aria-hidden="true"></span></label></div>
+                <div class="toggle"><div><div class="label">Reflexives in context</div><div class="desc">Pronouns, forms, and MIP.</div></div><label><input type="checkbox" id="toggle_final_reflexive_context" aria-label="Toggle Reflexives in context" /><span class="switch" aria-hidden="true"></span></label></div>
+                <div class="toggle"><div><div class="label">Extra past-tense practice</div><div class="desc">Optional grammar and sentence completion.</div></div><label><input type="checkbox" id="toggle_final_grammar" aria-label="Toggle Extra past-tense practice" /><span class="switch" aria-hidden="true"></span></label></div>
+                <h3 class="final-topic-heading">Activities</h3>
+                <div class="toggle"><div><div class="label">Picture practice</div><div class="desc">Identify pictured activities in five tenses.</div></div><label><input type="checkbox" id="toggle_final_pictures" aria-label="Toggle Picture practice" /><span class="switch" aria-hidden="true"></span></label></div>
+                <div class="toggle"><div><div class="label">Daily activities</div><div class="desc">Describe actions in five tenses.</div></div><label><input type="checkbox" id="toggle_final_activities" aria-label="Toggle Daily activities" /><span class="switch" aria-hidden="true"></span></label></div>
+              </div>
+            </details>
+          </section>
           <div class="toggle" id="testForReviewModuleRow">
               <div><div class="label">Test 4 Review</div><div class="desc">Group 1 and Group 2 irregular verbs: conjugations, usage, and meaning changes.</div>
               <div class="test-review-mode-control"><label for="testForReviewMode">Mode</label><select id="testForReviewMode" aria-label="Test 4 Review practice mode"><option value="easy">Easy · multiple choice</option><option value="hard">Hard · typing</option></select></div>
@@ -855,7 +883,7 @@ Developer note:
 
 <script src="app-shared.js?v=20261202-release-notes-3"></script>
 <script src="library.js"></script>
-<script src="app.js?v=20261204-session-history-master-1"></script>
-<script src="claro-refresh.js?v=20261204-session-history-master-1"></script>
+<script src="app.js?v=20261215-final-5"></script>
+<script src="claro-refresh.js?v=20261215-final-1"></script>
 </body>
 </html>

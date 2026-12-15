@@ -1,0 +1,104 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+let src=fs.readFileSync(require('path').join(__dirname,'..','app.js'),'utf8').replace('  // Expose for debugging','  window.__test={FINAL_BANKS,FINAL_SOL_POOL,FINAL_NAMES,FINAL_MIX_TOPICS,finalNormalize,finalQuestion,finalPickItem,defaultState,App,serializeFinalStudy,restoreFinalStudy};\n  // Expose for debugging');
+const window={addEventListener(){},location:{search:''}}; const document={}; vm.runInNewContext(src,{window,document,console,setTimeout,clearTimeout,URLSearchParams,URL,Intl,Math});
+const {FINAL_BANKS:b,FINAL_SOL_POOL:sol,finalQuestion,defaultState}=window.__test;
+assert.equal(sol.length,57); assert.equal(b.final_reflexive.length,25); assert.equal(b.final_special_verbs.length,50); assert.equal(b.final_irregular.length,60); assert.equal(b.final_activities.length,220);
+for(const [key,items] of Object.entries(b)) {assert(items.length>0,key);assert(items.every(x=>x.id&&x.prompt&&x.answer),key); assert.equal(new Set(items.map(x=>x.id)).size,items.length,key+' duplicate ids'); }
+const app={state:defaultState(),recentByModule:{}};
+for(const key of Object.keys(b)){const q=finalQuestion(app,key); assert(q&&q.finalAnswers.length&&q.options.length>1,key); assert.equal(q.options[q.correctIndex],q.expectedDisplay,key);}
+const p=b.final_special_verbs.find(x=>x.id==='final-special-vestirse-0-present progressive'); assert.equal(p.answer,'me estoy vistiendo'); assert(p.variants.includes('estoy vistiéndome'));
+const t=b.final_special_verbs.find(x=>x.id==='final-special-dormirse-2-preterite'); assert.equal(t.answer,'se durmió');
+console.log('PASS: coverage, unique IDs, question generation, options, progressive variants and irregular forms');
+const App=window.__test.App;
+function grade(item,input){
+ let feedback=''; const q={module:'final_test',id:item.id,mode:'text',expectedDisplay:item.answer,acceptable:new Set(),finalAnswers:[item.answer,...item.variants],subjects:item.subjects||[],allowArticleDrop:item.allowArticleDrop,accentSensitive:item.accentSensitive};
+ const ctx={currentQuestion:q,$:{answerInput:{value:input},nextQBtn:{disabled:true}},answered:false,setFeedback(t){feedback=t},bumpStats(){},adjustItemScore(){},recordSessionAnswer(){},saveSoon(){},accentNoteIfNeeded(){return ''},recordAnswerVariant(){},updateReviewButton(){},updatePerfectMastery(){},nextQuestion(){}};
+ App.submitAnswer.call(ctx); return feedback.includes('✅');
+}
+const dressed=b.final_special_verbs.find(x=>x.id==='final-special-vestirse-0-present progressive');
+assert(grade(dressed,'me estoy vistiendo')); assert(grade(dressed,'estoy vistiendome')); assert(!grade(dressed,'estoy vistiendo')); assert(!grade(dressed,'te estoy vistiendo')); assert(grade(dressed,'yo me estoy vistiendo')); assert(!grade(dressed,'ella me estoy vistiendo'));
+const daily=b.final_time.find(x=>x.prompt==='Translate into Spanish: every day.'); assert(grade(daily,'todos los dias')); assert(grade(daily,'cada dia')); assert(!grade(daily,'cada mes'));
+const month=b.final_time.find(x=>x.answer==='el mes pasado' && x.direct); assert(grade(month,'el mes pasado'));
+const hablar=b.final_grammar.find(x=>x.answer==='habló'); assert(hablar.accentSensitive); assert(grade(hablar,'habló')); assert(!grade(hablar,'hablo'));
+const bath=b.final_reflexive.find(x=>x.prompt==='bañarse'); assert.equal(window.__test.finalNormalize('bañarse'),'bañarse'); assert.notEqual(window.__test.finalNormalize('banarse'),'bañarse');
+console.log('PASS: answer grading accepts alternatives and rejects omitted/wrong pronouns, wrong tense and changed ñ');
+
+const monthOptional={...month,allowArticleDrop:'spanish'}; assert(grade(monthOptional,'mes pasado'));
+const veces=b.final_time.find(x=>x.answer==='a veces' && x.direct); assert(!grade({...veces,allowArticleDrop:'spanish'},'veces'));
+assert(!grade(dressed,'ella me estoy vistiendo'));
+console.log('PASS: optional article handling preserves required prepositions and subject agreement');
+
+const music=b.final_activities.find(x=>x.answer==='escuchó música'); assert(grade(music,'escuchó musica')); assert(!grade(music,'escucho musica'));
+console.log('PASS: required tense accent is distinct from optional accents elsewhere');
+
+const photo=b.final_activities.find(x=>x.id==='final-activity-4-1'); assert(grade(photo,'tomó fotos')); assert(!grade(photo,'toma fotos'));
+console.log('PASS: equivalent activity descriptions retain the requested tense');
+const sourceGuadalupe=['la santa','patrona','la gente','basílica','desde','indio pobre','pobre indio','la colina','la misa','de repente','oler','una nube','parada','el sendero','ni qué decir','no tengas miedo','pedir','humilde','ve/vaya','di/dile','el obispo','edificar','contar','buen hombre','uno/un','primero/primer','tercero/tercer','malo/mal','grande/gran','confundido/a','supo/saber','el cura','morirse','siguiente','la bendición','coger','crecer','los pies','cuidar','la sorpresa','sólo/solamente','cactos/nopales','un ramo','su tilma','traer','prueba','le traigo','el retrato','el mismo sitio','una capilla','por encima/sobre','a plena vista'];
+assert.equal(sourceGuadalupe.length,52); for(const term of sourceGuadalupe) assert(b.final_guadalupe.some(x=>x.prompt===term),term);
+assert.equal(b.final_reflexive_context.filter(x=>x.id.startsWith('final-reflex-conjugation-')).length,125);
+assert(b.final_mixed.some(x=>x.id.startsWith('final-sol-'))); assert(!b.final_mixed.some(x=>x.id.startsWith('final-grammar-')));
+for(const key of Object.keys(b)){assert(Object.hasOwn(defaultState().settings.modulesEnabled,key),key+' missing setting');}
+console.log('PASS: 52 Guadalupe source entries, 125 reflexive forms, mixed coverage and independent defaults');
+const forms={saber:'supe supiste supo supimos supieron',poder:'pude pudiste pudo pudimos pudieron',ser:'fui fuiste fue fuimos fueron',ir:'fui fuiste fue fuimos fueron',decir:'dije dijiste dijo dijimos dijeron',hacer:'hice hiciste hizo hicimos hicieron',tener:'tuve tuviste tuvo tuvimos tuvieron',estar:'estuve estuviste estuvo estuvimos estuvieron',dar:'di diste dio dimos dieron',ver:'vi viste vio vimos vieron',poner:'puse pusiste puso pusimos pusieron',querer:'quise quisiste quiso quisimos quisieron'};
+for(const [verb,expected] of Object.entries(forms)){const actual=b.final_irregular.filter(x=>x.id.startsWith(`final-irregular-${verb}-`)).map(x=>x.answer).join(' ');assert.equal(actual,expected,verb);}
+const sourceSol=JSON.parse(fs.readFileSync(require('path').join(__dirname,'..','final-sol-source.json'),'utf8')); assert.equal(sourceSol.length,57);for(const [sp,en] of sourceSol)assert(sol.some(x=>x.sp===sp&&x.en===en),sp);
+for(const key of Object.keys(b)){for(let i=0;i<20;i++){const q=finalQuestion(app,key);assert(q.options.length>=2,key);assert.equal(q.options[q.correctIndex],q.expectedDisplay,key);}}
+console.log('PASS: marked irregular forms, Sol source consistency and repeated generation');
+
+const {finalPickItem,FINAL_MIX_TOPICS}=window.__test;
+const cycleApp={state:defaultState(),recentByModule:{},finalRecentIds:[],activeSession:{}};
+const cycleIds=[];
+for(let i=0;i<b.final_sol_vocab.length;i++){const {item}=finalPickItem(cycleApp,'final_sol_vocab');cycleIds.push(item.id);cycleApp.finalRecentIds.push(item.id);if(cycleApp.finalRecentIds.length>6)cycleApp.finalRecentIds.shift();}
+assert.equal(new Set(cycleIds).size,b.final_sol_vocab.length,'focused vocabulary covers every card before mastered cards repeat');
+const mixApp={state:defaultState(),recentByModule:{},finalRecentIds:[],activeSession:{}};
+for(let i=0;i<1300;i++) assert(finalPickItem(mixApp,'final_mixed'));
+for(const topic of FINAL_MIX_TOPICS){const count=mixApp.activeSession.finalStudy.topicCounts[topic.key]||0;assert(Math.abs(count-topic.weight*13)<=2,`${topic.key} got ${count}`);}
+assert(!mixApp.activeSession.finalStudy.topicCounts.grammar);
+mixApp.state.settings.modulesEnabled.final_grammar=true;
+for(let i=0;i<300;i++) finalPickItem(mixApp,'final_mixed');
+assert(mixApp.activeSession.finalStudy.topicCounts.grammar>0,'optional grammar is included when enabled');
+b.final_test_scheduler=[{id:'wrong'},{id:'new'},{id:'mastered'}];
+const priorityApp={state:defaultState(),recentByModule:{}}; priorityApp.state.userStats={wrong:{attempts:1,correct:0},mastered:{attempts:4,correct:4}}; priorityApp.state.itemScores={wrong:1,mastered:5};
+const freq={wrong:0,new:0,mastered:0}; for(let i=0;i<12000;i++)freq[finalPickItem(priorityApp,'final_test_scheduler').item.id]++;
+assert(freq.wrong>freq.new && freq.new>freq.mastered,JSON.stringify(freq)); delete b.final_test_scheduler;
+console.log('PASS: focused coverage, weighted mixed distribution, optional grammar and weak/unseen priority');
+
+b.final_retry_test=[{id:'one'},{id:'two'},{id:'three'}];
+const retryApp={state:defaultState(),finalRecentIds:[],activeSession:{}};
+const first=finalPickItem(retryApp,'final_retry_test'); retryApp.activeSession.finalStudy.cycles.final_retry_test.failed.add(first.item.id); retryApp.finalRecentIds.push(first.item.id);
+const second=finalPickItem(retryApp,'final_retry_test'); assert.notEqual(second.item.id,first.item.id,'avoid immediate repetition after a miss');
+retryApp.finalRecentIds=[]; const next=[]; for(let i=0;i<2;i++)next.push(finalPickItem(retryApp,'final_retry_test').item.id);
+assert(next.includes(first.item.id),'a missed item returns during the cycle'); assert.equal(new Set([first.item.id,second.item.id,...next]).size,3,'unseen items remain available'); delete b.final_retry_test;
+console.log('PASS: missed question returns without immediate repetition or losing coverage');
+// Force each authored/generated item through Claro's final-question adapter.
+let audited=0;
+for(const [key,items] of Object.entries(b)){
+ if(key==='final_mixed')continue;
+ const auditApp={state:defaultState(),recentByModule:{}};
+ const hidden=Object.fromEntries(items.map(item=>[item.id,true]));
+ auditApp.state.hiddenItems=hidden;
+ for(const item of items){
+  delete hidden[item.id];
+  for(let trial=0;trial<5;trial++){const q=finalQuestion(auditApp,key);
+  assert(q,`${key}: no question for ${item.id}`);assert.equal(q.id,item.id);
+  assert(q.prompt && q.expectedDisplay,`${item.id}: missing prompt or answer`);
+  assert(q.options.length>=2 && q.options.length<=4,`${item.id}: invalid option count`);
+  assert.equal(new Set(q.options.map(window.__test.finalNormalize)).size,q.options.length,`${item.id}: duplicate options`);
+  assert.equal(q.options[q.correctIndex],item.answer,`${item.id}: wrong marked option`);
+  const valid=new Set(q.finalAnswers.map(window.__test.finalNormalize));
+  for(let i=0;i<q.options.length;i++)if(i!==q.correctIndex)assert(!q.options[i].split(';').some(part=>valid.has(window.__test.finalNormalize(part))),`${item.id}: another option matches an accepted answer`);
+  }
+  hidden[item.id]=true; audited++;
+ }
+}
+console.log(`PASS: ${audited} individual questions across five option draws each`);
+
+const serialized=window.__test.serializeFinalStudy(cycleApp.activeSession.finalStudy); const restored=window.__test.restoreFinalStudy(serialized);
+assert.equal(restored.cycles.final_sol_vocab.seen.size,b.final_sol_vocab.length);
+assert.equal(Object.prototype.toString.call(restored.cycles.final_sol_vocab.seen),'[object Set]');
+console.log('PASS: final review coverage survives saved session serialization');
+
+assert.equal(b.final_pictures.length,45);
+assert.deepEqual([...new Set(b.final_pictures.map(x=>x.visual.frame))].sort((a,b)=>a-b),[0,1,2,3,4,5,6,7,8]);
+for(let frame=0;frame<9;frame++){const items=b.final_pictures.filter(x=>x.visual.frame===frame);assert.equal(items.length,5);assert(items.every(x=>x.prompt.includes('Subject: él')&&x.subjects.includes('él')));}
+console.log('PASS: nine pictured activities each cover five tenses with matching subjects');
