@@ -110,6 +110,16 @@ for(const key of ['final_time','final_reflexive','final_words','final_guadalupe'
     if(item.sourceEnglish && window.__test.finalNormalize(item.sourceEnglish)!==window.__test.finalNormalize(item.answer)) assert(!grade(item,item.sourceEnglish),`${item.id}: English answer accepted`);
   }
 }
+// Frequency synonyms and common spelling slips work in focused, mixed, and saved questions.
+const frequencyItems=b.final_time.filter(x=>['frecuentemente','con frecuencia'].includes(x.sourceSpanish) || x.id==='final-time-reverse-9');
+assert(frequencyItems.length>=2);
+for(const item of frequencyItems) {
+  for(const answer of ['frecuentemente','con frecuencia','con frequencia','frequentemente']) assert(grade(item,answer),`${item.id}: rejected ${answer}`);
+  assert(!grade(item,'sin frequencia'));
+}
+for(const item of b.final_mixed.filter(x=>['frecuentemente','con frecuencia'].includes(x.sourceSpanish))) assert(grade(item,'con frequencia'));
+assert.equal(window.__test.finalNormalize('con frequencia'),window.__test.finalNormalize('con frecuencia'));
+assert.notEqual(window.__test.finalNormalize('no pude'),window.__test.finalNormalize('pude'));
 const dailyVocab=b.final_time.find(x=>x.sourceSpanish==='todos los días');assert(grade(dailyVocab,'todos los dias'));assert(grade(dailyVocab,'cada dia'));
 const bathroom=b.final_reflexive.find(x=>x.sourceSpanish==='lavarse');assert(grade(bathroom,'lavarse'));assert(!grade(bathroom,'wash oneself'));assert(!grade(bathroom,'lavar'));
 const body=b.final_sol_vocab.find(x=>x.sourceSpanish==='el cuerpo');assert(grade({...body,allowArticleDrop:'spanish'},'cuerpo'));

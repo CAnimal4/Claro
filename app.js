@@ -3723,7 +3723,8 @@ mean/nice
     return {item:chosen,scope};
   }
   function finalNormalize(value) {
-    return String(value||'').toLocaleLowerCase().normalize('NFD').replace(/\u0301/g,'').normalize('NFC').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();
+    // Accept common spelling slips in frecuencia without changing grammar or meaning.
+    return String(value||'').toLocaleLowerCase().normalize('NFD').replace(/\u0301/g,'').normalize('NFC').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\bfrequencia\b/g,'frecuencia').replace(/\bfrequentemente\b/g,'frecuentemente').replace(/\s+/g,' ').trim();
   }
   function finalQuestion(app,key) {
     const picked=finalPickItem(app,key); if(!picked)return null; const {item,scope}=picked;
