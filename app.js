@@ -7384,16 +7384,8 @@ mean/nice
             const article=q.allowArticleDrop==='english'?/^(the|a|an|to) /:q.allowArticleDrop==='spanish'?/^(el|la|los|las|un|una|unos|unas) /:null;
             const subject=q.subjects.find(name=>finalKeyboardMatch(response,`${finalNormalize(name)} ${a}`));
             const matches=finalKeyboardMatch(response,a) || !!subject || !!article && finalKeyboardMatch(response,a.replace(article, ""));
-            if (!matches) return false;
-            if (!q.accentSensitive) { matchedFinalAnswer=answer; return true; }
-            // Require only the accent on the tested conjugation; other accents may be omitted.
-            const exact=value=>String(value||'').toLocaleLowerCase().normalize('NFC').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();
-            const expected=exact(answer).split(' '), entered=exact(user).split(' ');
-            if (subject) entered.shift();
-            const verbIndex=['me','te','se','le','nos'].includes(expected[0])?1:0;
-            const verbMatches=finalKeyboardMatch(entered[verbIndex] || '',expected[verbIndex] || '');
-            if (verbMatches) matchedFinalAnswer=answer;
-            return verbMatches;
+            if (matches) matchedFinalAnswer=answer;
+            return matches;
           });
         } else if (q.requireAccentExact) {
           const exact = (value) => cleanText(value).toLocaleLowerCase().normalize('NFC').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
@@ -7424,7 +7416,9 @@ mean/nice
 
         if (correct) {
           const missingEnye = matchedFinalAnswer && (finalNormalize(matchedFinalAnswer).match(/ñ/g)||[]).length > (finalNormalize(user).match(/ñ/g)||[]).length;
-          const accentNote = missingEnye ? `Spelling: <em>${escapeHtml(matchedFinalAnswer)}</em> uses ñ.` : this.accentNoteIfNeeded(user, matchedFinalAnswer || q.expectedDisplay);
+          const acuteCount=value=>(String(value||'').normalize('NFD').match(/\u0301/g)||[]).length;
+          const missingAccent=matchedFinalAnswer && acuteCount(user)<acuteCount(matchedFinalAnswer);
+          const accentNote = missingEnye ? `Spelling: <em>${escapeHtml(matchedFinalAnswer)}</em> uses ñ.` : missingAccent ? `Spelling: <em>${escapeHtml(matchedFinalAnswer)}</em> includes an accent.` : this.accentNoteIfNeeded(user, matchedFinalAnswer || q.expectedDisplay);
           const targetNote = targetMissed ? '<br><small>This was valid. This exercise was practicing a different answer.</small>' : '';
           this.setFeedback(`✅ Correct: <strong>${escapeHtml(user.trim())}</strong>${targetNote}${accentNote ? `<br><small>${accentNote}</small>` : ''}${finalAlternativesNote(q,user,matchedFinalAnswer)}<br><small>${q.explanation || ''}</small>`, 'good');
         } else {

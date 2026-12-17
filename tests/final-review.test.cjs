@@ -27,11 +27,11 @@ const wash=b.final_reflexive.find(x=>x.sourceSpanish==='bañarse'); assert(grade
 const child=b.final_time.find(x=>x.sourceSpanish==='cuando era un niño'); assert(grade(child,'cuando era una nina'));
 assert(gradeFeedback(child,'cuando era una nina').includes('cuando era una niña'));
 const bathConjugation={id:'test-bano',answer:'se bañó',variants:[],subjects:[],accentSensitive:true};
-assert(grade(bathConjugation,'se bañó')); assert(grade(bathConjugation,'se banó')); assert(!grade(bathConjugation,'se bano'));
+assert(grade(bathConjugation,'se bañó')); assert(grade(bathConjugation,'se banó')); assert(grade(bathConjugation,'se bano'));
 const plainN={id:'test-n',answer:'ano',variants:[],subjects:[]}; assert(!grade(plainN,'año'));
 for(const item of b.final_mixed.filter(x=>x.id===fifteen.id || x.id===wash.id)) assert(grade(item,item.answer.replaceAll('ñ','n')));
 const month=b.final_time.find(x=>x.answer==='el mes pasado' && x.direct); assert(grade(month,'el mes pasado'));
-const hablar=b.final_grammar.find(x=>x.answer==='habló'); assert(hablar.accentSensitive); assert(grade(hablar,'habló')); assert(!grade(hablar,'hablo'));
+const hablar=b.final_grammar.find(x=>x.answer==='habló'); assert(hablar.accentSensitive); assert(grade(hablar,'habló')); assert(grade(hablar,'hablo')); assert(gradeFeedback(hablar,'hablo').includes('habló'));
 const bath=b.final_reflexive.find(x=>x.prompt==='bañarse'); assert.equal(window.__test.finalNormalize('bañarse'),'bañarse'); assert.notEqual(window.__test.finalNormalize('banarse'),'bañarse');
 console.log('PASS: answer grading accepts alternatives and rejects omitted/wrong pronouns and wrong tense');
 
@@ -40,8 +40,8 @@ const veces=b.final_time.find(x=>x.answer==='a veces' && x.direct); assert(!grad
 assert(!grade(dressed,'ella me estoy vistiendo'));
 console.log('PASS: optional article handling preserves required prepositions and subject agreement');
 
-const music=b.final_activities.find(x=>x.answer==='escuchó música'); assert(grade(music,'escuchó musica')); assert(!grade(music,'escucho musica'));
-console.log('PASS: required tense accent is distinct from optional accents elsewhere');
+const music=b.final_activities.find(x=>x.answer==='escuchó música'); assert(grade(music,'escuchó musica')); assert(grade(music,'escucho musica')); assert(gradeFeedback(music,'escucho musica').includes('escuchó música'));
+console.log('PASS: accents are optional while the correct spelling is shown');
 
 const photo=b.final_activities.find(x=>x.id==='final-activity-4-1'); assert(grade(photo,'tomó fotos')); assert(!grade(photo,'toma fotos'));
 console.log('PASS: equivalent activity descriptions retain the requested tense');
@@ -103,6 +103,15 @@ for(const [key,items] of Object.entries(b)){
   hidden[item.id]=true; audited++;
  }
 }
+let accentAudited=0;
+for (const [key,items] of Object.entries(b)) for (const item of items) {
+ const typed=item.answer.normalize('NFD').replace(/\u0301/g,'').normalize('NFC');
+ if (typed===item.answer) continue;
+ assert(grade(item,typed),`${key}/${item.id}: answer without accents rejected`);
+ assert(gradeFeedback(item,typed).includes('includes an accent'),`${key}/${item.id}: missing accent note`);
+ accentAudited++;
+}
+assert(accentAudited>0); console.log(`PASS: accents optional with spelling feedback in ${accentAudited} final questions`);
 let enyeAudited=0;
 for (const [key,items] of Object.entries(b)) for (const item of items) {
  if (!item.answer.includes('ñ')) continue;
