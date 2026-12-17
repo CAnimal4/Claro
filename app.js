@@ -3623,6 +3623,9 @@ mean/nice
     'todos los días':['cada día'], 'cada día':['todos los días'],
     'normalmente':['por lo general','de costumbre'], 'por lo general':['normalmente','de costumbre'], 'de costumbre':['normalmente','por lo general'],
     'frecuentemente':['con frecuencia'], 'con frecuencia':['frecuentemente'],
+    'edificar':['construir'], 'gritar':['dar gritos'], 'acercarse':['aproximarse'],
+    'retirarse':['alejarse'], 'perderse':['extraviarse'], 'vestirse':['ponerse la ropa'],
+    'felicitar':['congratular'], 'tranquilamente':['calmadamente'],
     'de vez en cuando':['a veces'], 'a veces':['de vez en cuando'],
     'por fin':['finalmente'], 'finalmente':['por fin'], 'basílica':['la basílica','una basílica'], 'patrona':['la patrona','una patrona'], 'prueba':['la prueba','una prueba'], 'arrojar':['tirar','lanzar','aventar'], 'luego':['después'], 'después':['luego'], 'anoche':['ayer por la noche'], 'ayer por la noche':['anoche'], 'acostarse':['echarse'], 'echarse':['acostarse'],
     'cuando era un niño':['cuando era una niña'],
@@ -3650,6 +3653,21 @@ mean/nice
     item.sourceSpanish=spanish; item.sourceEnglish=english; item.prompt=`Translate into Spanish: ${english}.`;
     item.answer=alternatives[0]; item.variants=alternatives.slice(1); item.direct=true; item.translation=true;
     item.allowArticleDrop=true;
+  }
+  // These overlapping expressions are all present in the class time-word list.
+  // Apply them only to translation questions, not grammar or sentence completion.
+  const finalTimeSynonyms = [
+    ['frecuentemente','con frecuencia','a menudo'],
+    ['de vez en cuando','a veces'],
+    ['normalmente','por lo general','de costumbre'],
+    ['por fin','finalmente'],
+    ['todos los días','cada día'],
+    ['anoche','ayer por la noche']
+  ];
+  for (const item of FINAL_BANKS.final_time) {
+    if (!item.translation && !item.id.startsWith('final-time-reverse-')) continue;
+    const group=finalTimeSynonyms.find(words=>words.includes(item.answer));
+    if (group) item.variants=[...new Set([...item.variants,...group.filter(word=>word!==item.answer)])];
   }
   const solSpanishContexts=[
     ['The gods spoke among themselves. Complete: Hablaron ___.','entre sí'],
@@ -3725,6 +3743,16 @@ mean/nice
   function finalNormalize(value) {
     // Accept common spelling slips in frecuencia without changing grammar or meaning.
     return String(value||'').toLocaleLowerCase().normalize('NFD').replace(/\u0301/g,'').normalize('NFC').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\bfrequencia\b/g,'frecuencia').replace(/\bfrequentemente\b/g,'frecuentemente').replace(/\s+/g,' ').trim();
+  }
+  function finalAlternativesNote(question, response) {
+    if (!Array.isArray(question.finalAnswers)) return '';
+    const entered=finalNormalize(response), seen=new Set([entered]);
+    const alternatives=question.finalAnswers.filter(answer=>{
+      const normalized=finalNormalize(answer);
+      if (!normalized || seen.has(normalized)) return false;
+      seen.add(normalized); return true;
+    });
+    return alternatives.length ? `<br><small>Also accepted: ${alternatives.map(escapeHtml).join('; ')}</small>` : '';
   }
   function finalQuestion(app,key) {
     const picked=finalPickItem(app,key); if(!picked)return null; const {item,scope}=picked;
@@ -7331,7 +7359,7 @@ mean/nice
         const correctText = q.options[q.correctIndex];
 
         if (correct) {
-          this.setFeedback(`✅ Correct.<br><small>${q.explanation || ''}</small>`, 'good');
+          this.setFeedback(`✅ Correct.${finalAlternativesNote(q,correctText)}<br><small>${q.explanation || ''}</small>`, 'good');
         } else {
           this.setFeedback(`❌ Not quite. Correct answer: <strong>${escapeHtml(correctText)}</strong><br><small>${q.explanation || ''}</small>`, 'bad');
         }
@@ -7389,7 +7417,7 @@ mean/nice
         if (correct) {
           const accentNote = this.accentNoteIfNeeded(user, q.expectedDisplay);
           const targetNote = targetMissed ? '<br><small>This was valid. This exercise was practicing a different answer.</small>' : '';
-          this.setFeedback(`✅ Correct: <strong>${escapeHtml(user.trim())}</strong>${targetNote}${accentNote ? `<br><small>${accentNote}</small>` : ''}<br><small>${q.explanation || ''}</small>`, 'good');
+          this.setFeedback(`✅ Correct: <strong>${escapeHtml(user.trim())}</strong>${targetNote}${accentNote ? `<br><small>${accentNote}</small>` : ''}${finalAlternativesNote(q,user)}<br><small>${q.explanation || ''}</small>`, 'good');
         } else {
           this.setFeedback(`❌ Not quite. Correct answer: <strong>${escapeHtml(q.expectedDisplay)}</strong><br><small>${q.explanation || ''}</small><br><small>Try again. Get it right to continue.</small>`, 'bad');
         }

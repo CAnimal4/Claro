@@ -10,11 +10,12 @@ const p=b.final_special_verbs.find(x=>x.id==='final-special-vestirse-0-present p
 const t=b.final_special_verbs.find(x=>x.id==='final-special-dormirse-2-preterite'); assert.equal(t.answer,'se durmió');
 console.log('PASS: coverage, unique IDs, question generation, options, progressive variants and irregular forms');
 const App=window.__test.App;
-function grade(item,input){
+function gradeFeedback(item,input){
  let feedback=''; const q={module:'final_test',id:item.id,mode:'text',expectedDisplay:item.answer,acceptable:new Set(),finalAnswers:[item.answer,...item.variants],subjects:item.subjects||[],allowArticleDrop:item.allowArticleDrop,accentSensitive:item.accentSensitive};
  const ctx={currentQuestion:q,$:{answerInput:{value:input},nextQBtn:{disabled:true}},answered:false,setFeedback(t){feedback=t},bumpStats(){},adjustItemScore(){},recordSessionAnswer(){},saveSoon(){},accentNoteIfNeeded(){return ''},recordAnswerVariant(){},updateReviewButton(){},updatePerfectMastery(){},nextQuestion(){}};
- App.submitAnswer.call(ctx); return feedback.includes('✅');
+ App.submitAnswer.call(ctx); return feedback;
 }
+function grade(item,input){ return gradeFeedback(item,input).includes('✅'); }
 const dressed=b.final_special_verbs.find(x=>x.id==='final-special-vestirse-0-present progressive');
 assert(grade(dressed,'me estoy vistiendo')); assert(grade(dressed,'estoy vistiendome')); assert(!grade(dressed,'estoy vistiendo')); assert(!grade(dressed,'te estoy vistiendo')); assert(grade(dressed,'yo me estoy vistiendo')); assert(!grade(dressed,'ella me estoy vistiendo'));
 const daily=b.final_time.find(x=>x.prompt==='Translate into Spanish: every day.'); assert(grade(daily,'todos los dias')); assert(grade(daily,'cada dia')); assert(!grade(daily,'cada mes'));
@@ -111,6 +112,14 @@ for(const key of ['final_time','final_reflexive','final_words','final_guadalupe'
   }
 }
 // Frequency synonyms and common spelling slips work in focused, mixed, and saved questions.
+const frequent=b.final_time.find(x=>x.id==='final-time-reverse-9');
+for(const answer of ['frecuentemente','con frecuencia','a menudo']) assert(grade(frequent,answer));
+const feedback=gradeFeedback(frequent,'con frequencia');
+assert(feedback.includes('✅') && feedback.includes('Also accepted:') && feedback.includes('frecuentemente') && feedback.includes('a menudo'));
+assert(!feedback.includes('Also accepted: con frecuencia'), 'do not repeat the entered answer as an alternative');
+const dailyFeedback=gradeFeedback(daily,'cada día'); assert(dailyFeedback.includes('todos los días'));
+assert(!gradeFeedback(daily,'cada mes').includes('Also accepted:'));
+for(const x of b.final_mixed.filter(x=>x.finalTopic==='time' && ['frecuentemente','con frecuencia','a menudo'].includes(x.answer))) assert(grade(x,'a menudo') && grade(x,'con frecuencia'));
 const frequencyItems=b.final_time.filter(x=>['frecuentemente','con frecuencia'].includes(x.sourceSpanish) || x.id==='final-time-reverse-9');
 assert(frequencyItems.length>=2);
 for(const item of frequencyItems) {
@@ -128,6 +137,11 @@ assert(b.final_sol_vocab.find(x=>x.sourceSpanish==='había').prompt.includes('im
 assert(b.final_sol_vocab.filter(x=>x.id.startsWith('final-sol-context-')).every(x=>!x.prompt.includes('What does')));
 console.log('PASS: final vocabulary is prompted in English and graded in Spanish, with distinct contexts and alternatives');
 
+for(const [bank,source,alternative] of [['final_guadalupe','edificar','construir'],['final_sol_vocab','acercarse','aproximarse'],['final_reflexive','vestirse','ponerse la ropa']]) {
+ const item=b[bank].find(x=>x.sourceSpanish===source);
+ assert(grade(item,alternative)); assert(gradeFeedback(item,alternative).includes(source));
+ const mixed=b.final_mixed.find(x=>x.id===item.id); assert(mixed && grade(mixed,alternative));
+}
 const basilica=b.final_guadalupe.find(x=>x.sourceSpanish==='basílica');assert(grade(basilica,'la basilica'));
 const throwWord=b.final_sol_vocab.find(x=>x.sourceSpanish==='tirar/lanzar/aventar');assert(grade(throwWord,'arrojar'));
 console.log('PASS: Spanish noun articles and equivalent class vocabulary');
