@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-let src=fs.readFileSync(require('path').join(__dirname,'..','app.js'),'utf8').replace('  // Expose for debugging','  window.__test={FINAL_BANKS,FINAL_SOL_POOL,FINAL_NAMES,FINAL_MIX_TOPICS,finalNormalize,finalQuestion,finalPickItem,defaultState,App,serializeFinalStudy,restoreFinalStudy};\n  // Expose for debugging');
+let src=fs.readFileSync(require('path').join(__dirname,'..','app.js'),'utf8').replace('  // Expose for debugging','  window.__test={FINAL_BANKS,FINAL_SOL_POOL,FINAL_NAMES,FINAL_MIX_TOPICS,finalNormalize,finalQuestion,finalPickItem,recordFinalProgress,sanitizeState,defaultState,App,serializeFinalStudy,restoreFinalStudy};\n  // Expose for debugging');
 const window={addEventListener(){},location:{search:''}}; const document={}; vm.runInNewContext(src,{window,document,console,setTimeout,clearTimeout,URLSearchParams,URL,Intl,Math});
 const {FINAL_BANKS:b,FINAL_SOL_POOL:sol,finalQuestion,defaultState}=window.__test;
 assert.equal(sol.length,57); assert.equal(b.final_reflexive.length,25); assert.equal(b.final_special_verbs.length,50); assert.equal(b.final_irregular.length,60); assert.equal(b.final_activities.length,220);
@@ -71,8 +71,23 @@ for(let i=0;i<300;i++) finalPickItem(mixApp,'final_mixed');
 assert(mixApp.activeSession.finalStudy.topicCounts.grammar>0,'optional grammar is included when enabled');
 b.final_test_scheduler=[{id:'wrong'},{id:'new'},{id:'mastered'}];
 const priorityApp={state:defaultState(),recentByModule:{}}; priorityApp.state.userStats={wrong:{attempts:1,correct:0},mastered:{attempts:4,correct:4}}; priorityApp.state.itemScores={wrong:1,mastered:5};
-const freq={wrong:0,new:0,mastered:0}; for(let i=0;i<12000;i++)freq[finalPickItem(priorityApp,'final_test_scheduler').item.id]++;
-assert(freq.wrong>freq.new && freq.new>freq.mastered,JSON.stringify(freq)); delete b.final_test_scheduler;
+for(let i=0;i<100;i++) assert.equal(finalPickItem(priorityApp,'final_test_scheduler').item.id,'wrong','legacy missed questions take priority');
+window.__test.recordFinalProgress(priorityApp.state,'wrong',true);
+assert.equal(finalPickItem(priorityApp,'final_test_scheduler').item.id,'new','unseen questions come next');
+window.__test.recordFinalProgress(priorityApp.state,'wrong',true);
+assert.equal(priorityApp.state.finalProgress.items.wrong.streak,2);
+assert.equal(priorityApp.state.finalProgress.items.wrong.due-priorityApp.state.finalProgress.clock,60);
+window.__test.recordFinalProgress(priorityApp.state,'wrong',false);
+assert.equal(priorityApp.state.finalProgress.items.wrong.streak,0);
+assert.equal(priorityApp.state.finalProgress.items.wrong.due-priorityApp.state.finalProgress.clock,3);
+// Production question IDs start with final-; verify those survive sanitization and reload.
+window.__test.recordFinalProgress(priorityApp.state,'final-example',true);
+window.__test.recordFinalProgress(priorityApp.state,'final-example',true);
+const persisted=window.__test.sanitizeState(JSON.parse(JSON.stringify(priorityApp.state))).finalProgress;
+assert.equal(persisted.items['final-example'].streak,2);
+assert.equal(persisted.items['final-example'].due,priorityApp.state.finalProgress.items['final-example'].due);
+assert.equal(persisted.clock,priorityApp.state.finalProgress.clock);
+delete b.final_test_scheduler;
 console.log('PASS: focused coverage, weighted mixed distribution, optional grammar and weak/unseen priority');
 
 b.final_retry_test=[{id:'one'},{id:'two'},{id:'three'}];
@@ -82,6 +97,28 @@ const second=finalPickItem(retryApp,'final_retry_test'); assert.notEqual(second.
 retryApp.finalRecentIds=[]; const next=[]; for(let i=0;i<2;i++)next.push(finalPickItem(retryApp,'final_retry_test').item.id);
 assert(next.includes(first.item.id),'a missed item returns during the cycle'); assert.equal(new Set([first.item.id,second.item.id,...next]).size,3,'unseen items remain available'); delete b.final_retry_test;
 console.log('PASS: missed question returns without immediate repetition or losing coverage');
+// The same progress follows a question between focused and mixed review.
+const adaptiveApp={state:defaultState(),finalRecentIds:[],activeSession:{}};
+const focusItems=b.final_time.filter(x=>x.translation).slice(0,3);
+const [weak,learned,freshItem]=focusItems;
+adaptiveApp.state.hiddenItems=Object.fromEntries(Object.values(b).flat().filter(x=>!focusItems.some(y=>y.id===x.id)).map(x=>[x.id,true]));
+window.__test.recordFinalProgress(adaptiveApp.state,learned.id,true);
+window.__test.recordFinalProgress(adaptiveApp.state,learned.id,true);
+window.__test.recordFinalProgress(adaptiveApp.state,weak.id,false);
+adaptiveApp.state.finalProgress.clock+=3;
+assert.equal(finalPickItem(adaptiveApp,'final_time').item.id,weak.id,'due missed item beats unseen');
+assert.equal(finalPickItem(adaptiveApp,'final_mixed').item.id,weak.id,'due miss is prioritized in mixed review too');
+window.__test.recordFinalProgress(adaptiveApp.state,weak.id,true);
+assert.equal(finalPickItem(adaptiveApp,'final_mixed').item.id,freshItem.id,'unseen item beats practiced items');
+assert(adaptiveApp.state.finalProgress.items[learned.id].due-adaptiveApp.state.finalProgress.clock>50,'two correct answers create a long break');
+// A correction on the same question does not count as a new consecutive correct response.
+const streakState=defaultState(), streakApp={state:streakState,activeSession:{answered:0,correct:0,incorrect:0,currentStreak:0,bestStreak:0,modules:new Set()},currentQuestion:{id:'final-check',module:'final_time'},currentClass:'spanish2',__classStats:{},updateSessionStatsUI(){},saveSoon(){}};
+window.__test.App.recordSessionAnswer.call(streakApp,false);
+window.__test.App.recordSessionAnswer.call(streakApp,true);
+assert.equal(streakState.finalProgress.items['final-check'].streak,0);
+assert.equal(streakState.finalProgress.clock,1);
+console.log('PASS: missed and unseen priority, long cooldown, first-try streaks and mixed/focused continuity');
+
 // Force each authored/generated item through Claro's final-question adapter.
 let audited=0;
 for(const [key,items] of Object.entries(b)){

@@ -2699,6 +2699,7 @@ mean/nice
       moduleChoices: { practiceMix: 50, showKeyHintStrip: false, newModulesAnswerMode: 'spelling', elSolYLunaContentMode: 'mixed' },
       vocabChecksum: '',
       userStats: {},
+      finalProgress: {clock:0,items:{}},
       profileId: '',
       analyticsVersion: ANALYTICS_VERSION,
       practiceSessions: [],
@@ -2840,6 +2841,19 @@ mean/nice
       for (const [k, v] of Object.entries(raw.itemScores)) {
         const n = Number(v);
         if (typeof k === 'string' && Number.isFinite(n)) out.itemScores[k] = Math.max(0, Math.min(5, Math.round(n)));
+      }
+    }
+
+    if (isPlainObject(raw.finalProgress)) {
+      const progress=raw.finalProgress;
+      out.finalProgress.clock=Math.max(0,Math.min(1000000000,Math.floor(Number(progress.clock)||0)));
+      if (isPlainObject(progress.items)) for (const [id,item] of Object.entries(progress.items).slice(0,10000)) {
+        if (!id.startsWith('final-') || !isPlainObject(item)) continue;
+        out.finalProgress.items[id.slice(0,160)]={
+          streak:Math.max(0,Math.min(2,Math.floor(Number(item.streak)||0))),
+          due:Math.max(0,Math.min(1000000060,Math.floor(Number(item.due)||0))),
+          missed:!!item.missed
+        };
       }
     }
 
@@ -3704,6 +3718,16 @@ mean/nice
     return result;
   },[]);
 
+  function recordFinalProgress(state,id,correct) {
+    if (!id) return;
+    const progress=state.finalProgress ||= {clock:0,items:{}};
+    progress.items ||= {};
+    progress.clock=(Number(progress.clock)||0)+1;
+    const previous=progress.items[id]||{streak:0};
+    const streak=correct?Math.min(2,(previous.streak||0)+1):0;
+    // Intervals count answered Final questions, so breaks and reloads do not age cards.
+    progress.items[id]={streak,missed:!correct,due:progress.clock+(correct?(streak>=2?60:8):3)};
+  }
   function finalPickItem(app,key) {
     const hidden=app.state.hiddenItems||{};
     const session=app.activeSession;
@@ -3723,11 +3747,21 @@ mean/nice
     }
     const available=pool.filter(item=>!hidden[item.id]); if (!available.length) return null;
     const cycle=study.cycles[scope] ||= {seen:new Set(),failed:new Set(),retried:new Set()};
-    let eligible=available.filter(item=>!cycle.seen.has(item.id) || (cycle.failed.has(item.id)&&!cycle.retried.has(item.id)));
+    const progress=app.state.finalProgress || {clock:0,items:{}};
+    const records=progress.items||{}, clock=progress.clock||0;
+    let eligible=available.filter(item=>!cycle.seen.has(item.id) || (cycle.failed.has(item.id)&&!cycle.retried.has(item.id)) || (records[item.id]?.missed && records[item.id].due<=clock));
     if (!eligible.length) {cycle.seen.clear();cycle.failed.clear();cycle.retried.clear();eligible=available;}
-    const recent=new Set((app.finalRecentIds||[]).slice(-6));
+    const recent=new Set((app.finalRecentIds||[]).slice(-3));
     const fresh=eligible.filter(item=>!recent.has(item.id)); if(fresh.length) eligible=fresh;
     const scores=app.state.itemScores||{}, stats=app.state.userStats||{};
+    // Misses return after a short gap; never-seen items come before familiar ones.
+    const missed=eligible.filter(item=>records[item.id]?.missed && records[item.id].due<=clock || (!records[item.id] && stats[item.id]?.attempts>stats[item.id]?.correct && (scores[item.id]??2)<=2));
+    const unseen=eligible.filter(item=>!records[item.id] && !(stats[item.id]?.attempts>0));
+    const ready=eligible.filter(item=>!records[item.id] || records[item.id].due<=clock);
+    if (missed.length) eligible=missed;
+    else if (unseen.length) eligible=unseen;
+    else if (ready.length) eligible=ready;
+    else { const earliest=Math.min(...eligible.map(item=>records[item.id].due)); eligible=eligible.filter(item=>records[item.id].due===earliest); }
     const weights=eligible.map(item=>{
       const prior=stats[item.id]; const score=scores[item.id];
       if(cycle.failed.has(item.id)&&!cycle.retried.has(item.id)) return 6;
@@ -6383,6 +6417,7 @@ mean/nice
       if(correct){session.correct++;session.currentStreak++;session.bestStreak=Math.max(session.bestStreak,session.currentStreak);}else{session.incorrect++;session.currentStreak=0;}
       const q=this.currentQuestion;
       if (!correct && q?.finalCoverageKey) session.finalStudy?.cycles[q.finalCoverageKey]?.failed.add(q.id);
+      if (q?.module?.startsWith('final_')) recordFinalProgress(this.state,q.id,correct);
       if(this.currentQuestion?.module)session.modules.add(this.currentQuestion.module);
       const totals=this.state.lifetimeStats||(this.state.lifetimeStats={answered:0,correct:0,currentStreak:0,bestStreak:0});totals.answered++;if(correct){totals.correct++;totals.currentStreak++;totals.bestStreak=Math.max(totals.bestStreak,totals.currentStreak);}else totals.currentStreak=0;
       const cls=this.currentClass||'spanish1b',perClass=this.__classStats?.[cls]||(this.__classStats[cls]={answered:0,correct:0,currentStreak:0,bestStreak:0,sessions:0});perClass.answered++;if(correct){perClass.correct++;perClass.currentStreak++;perClass.bestStreak=Math.max(perClass.bestStreak,perClass.currentStreak);}else perClass.currentStreak=0;
@@ -7703,7 +7738,8 @@ mean/nice
         itemScores: this.state.itemScores,
         moduleChoices: this.state.moduleChoices,
         vocabChecksum: this.state.vocabChecksum,
-        userStats: this.state.userStats
+        userStats: this.state.userStats,
+        finalProgress: this.state.finalProgress
       };
       downloadJson('spanishPracticeApp_userData_v2.json', payload);
       this.showBanner('Exported user data as JSON.');
