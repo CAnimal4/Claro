@@ -1,6 +1,6 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-let src=fs.readFileSync(require('path').join(__dirname,'..','app.js'),'utf8').replace('  // Expose for debugging','  window.__test={FINAL_BANKS,FINAL_SOL_POOL,FINAL_NAMES,FINAL_MIX_TOPICS,finalNormalize,finalQuestion,finalPickItem,recordFinalProgress,sanitizeState,defaultState,App,serializeFinalStudy,restoreFinalStudy};\n  // Expose for debugging');
-const window={addEventListener(){},location:{search:''}}; const document={}; vm.runInNewContext(src,{window,document,console,setTimeout,clearTimeout,URLSearchParams,URL,Intl,Math});
+let src=fs.readFileSync(require('path').join(__dirname,'..','app.js'),'utf8').replace('  // Expose for debugging','  window.__test={FINAL_BANKS,FINAL_SOL_POOL,FINAL_NAMES,FINAL_MIX_TOPICS,finalNormalize,finalQuestion,finalPickItem,recordFinalProgress,sanitizeState,saveState,getState,defaultState,App,serializeFinalStudy,restoreFinalStudy};\n  // Expose for debugging');
+const window={addEventListener(){},location:{search:''}}; const document={}; const storage=new Map(); const localStorage={getItem(k){return storage.get(k)??null},setItem(k,v){storage.set(k,String(v))},removeItem(k){storage.delete(k)}}; vm.runInNewContext(src,{window,document,localStorage,console,setTimeout,clearTimeout,URLSearchParams,URL,Intl,Math});
 const {FINAL_BANKS:b,FINAL_SOL_POOL:sol,finalQuestion,defaultState}=window.__test;
 assert.equal(sol.length,57); assert.equal(b.final_reflexive.length,25); assert.equal(b.final_special_verbs.length,50); assert.equal(b.final_irregular.length,60); assert.equal(b.final_activities.length,220);
 for(const [key,items] of Object.entries(b)) {assert(items.length>0,key);assert(items.every(x=>x.id&&x.prompt&&x.answer),key); assert.equal(new Set(items.map(x=>x.id)).size,items.length,key+' duplicate ids'); }
@@ -118,6 +118,40 @@ window.__test.App.recordSessionAnswer.call(streakApp,true);
 assert.equal(streakState.finalProgress.items['final-check'].streak,0);
 assert.equal(streakState.finalProgress.clock,1);
 console.log('PASS: missed and unseen priority, long cooldown, first-try streaks and mixed/focused continuity');
+
+// Exercise adaptive priority against each real Final bank using its actual IDs.
+for(const [key,items] of Object.entries(b)) {
+ if(key==='final_mixed') continue;
+ const [missedItem,masteredItem,newItem]=items.slice(0,3);
+ assert(newItem,`${key}: expected at least three items`);
+ const practice={state:defaultState(),finalRecentIds:[],activeSession:{}};
+ practice.state.hiddenItems=Object.fromEntries(items.filter(x=>![missedItem.id,masteredItem.id,newItem.id].includes(x.id)).map(x=>[x.id,true]));
+ window.__test.recordFinalProgress(practice.state,masteredItem.id,true);
+ window.__test.recordFinalProgress(practice.state,masteredItem.id,true);
+ window.__test.recordFinalProgress(practice.state,missedItem.id,false);
+ practice.state.finalProgress.clock+=3;
+ assert.equal(finalPickItem(practice,key).item.id,missedItem.id,`${key}: missed item not prioritized`);
+ window.__test.recordFinalProgress(practice.state,missedItem.id,true);
+ assert.equal(finalPickItem(practice,key).item.id,newItem.id,`${key}: unseen item not prioritized`);
+ const record=practice.state.finalProgress.items[masteredItem.id];
+ assert.equal(record.streak,2,`${key}: streak`); assert(record.due-practice.state.finalProgress.clock>50,`${key}: cooldown`);
+}
+// The production localStorage functions persist adaptive state and resume data.
+const stored=defaultState();
+window.__test.recordFinalProgress(stored,'final-time-reverse-9',true);
+window.__test.recordFinalProgress(stored,'final-time-reverse-9',true);
+window.__test.recordFinalProgress(stored,'final-reflex-0',false);
+stored.activeSessionDrafts.spanish2={session:{id:'session',classId:'spanish2',finalStudy:{topicCounts:{time:1},cycles:{final_time:{seen:['final-time-reverse-9'],failed:[],retried:[]}}}},question:{id:'final-time-reverse-9',module:'final_time',prompt:'Example',finalAnswers:['frecuentemente']},sessionQuestionRecorded:true,activity:'typing'};
+window.__test.saveState(stored);
+const reloaded=window.__test.getState();
+assert.equal(reloaded.finalProgress.clock,3);
+assert.equal(reloaded.finalProgress.items['final-time-reverse-9'].streak,2);
+assert.equal(reloaded.finalProgress.items['final-reflex-0'].missed,true);
+assert.equal(reloaded.activeSessionDrafts.spanish2.question.id,'final-time-reverse-9');
+assert.equal(reloaded.activeSessionDrafts.spanish2.sessionQuestionRecorded,true);
+assert.equal(reloaded.activeSessionDrafts.spanish2.session.finalStudy.cycles.final_time.seen[0],'final-time-reverse-9');
+console.log('PASS: adaptive selection for every individual Final bank and localStorage round-trip');
+
 
 // Force each authored/generated item through Claro's final-question adapter.
 let audited=0;
