@@ -34,7 +34,7 @@ console.log('PASS: required tense accent is distinct from optional accents elsew
 const photo=b.final_activities.find(x=>x.id==='final-activity-4-1'); assert(grade(photo,'tomó fotos')); assert(!grade(photo,'toma fotos'));
 console.log('PASS: equivalent activity descriptions retain the requested tense');
 const sourceGuadalupe=['la santa','patrona','la gente','basílica','desde','indio pobre','pobre indio','la colina','la misa','de repente','oler','una nube','parada','el sendero','ni qué decir','no tengas miedo','pedir','humilde','ve/vaya','di/dile','el obispo','edificar','contar','buen hombre','uno/un','primero/primer','tercero/tercer','malo/mal','grande/gran','confundido/a','supo/saber','el cura','morirse','siguiente','la bendición','coger','crecer','los pies','cuidar','la sorpresa','sólo/solamente','cactos/nopales','un ramo','su tilma','traer','prueba','le traigo','el retrato','el mismo sitio','una capilla','por encima/sobre','a plena vista'];
-assert.equal(sourceGuadalupe.length,52); for(const term of sourceGuadalupe) assert(b.final_guadalupe.some(x=>x.prompt===term),term);
+assert.equal(sourceGuadalupe.length,52); for(const term of sourceGuadalupe) assert(b.final_guadalupe.some(x=>x.sourceSpanish===term),term);
 assert.equal(b.final_reflexive_context.filter(x=>x.id.startsWith('final-reflex-conjugation-')).length,125);
 assert(b.final_mixed.some(x=>x.id.startsWith('final-sol-'))); assert(!b.final_mixed.some(x=>x.id.startsWith('final-grammar-')));
 for(const key of Object.keys(b)){assert(Object.hasOwn(defaultState().settings.modulesEnabled,key),key+' missing setting');}
@@ -102,3 +102,22 @@ assert.equal(b.final_pictures.length,45);
 assert.deepEqual([...new Set(b.final_pictures.map(x=>x.visual.frame))].sort((a,b)=>a-b),[0,1,2,3,4,5,6,7,8]);
 for(let frame=0;frame<9;frame++){const items=b.final_pictures.filter(x=>x.visual.frame===frame);assert.equal(items.length,5);assert(items.every(x=>x.prompt.includes('Subject: él')&&x.subjects.includes('él')));}
 console.log('PASS: nine pictured activities each cover five tenses with matching subjects');
+
+for(const key of ['final_time','final_reflexive','final_words','final_guadalupe','final_meaning_words','final_sol_vocab']) {
+  for(const item of b[key].filter(x=>x.translation)){
+    assert(item.prompt.startsWith('Translate into Spanish:'),item.id);
+    assert(grade(item,item.answer),`${item.id}: Spanish answer rejected`);
+    if(item.sourceEnglish && window.__test.finalNormalize(item.sourceEnglish)!==window.__test.finalNormalize(item.answer)) assert(!grade(item,item.sourceEnglish),`${item.id}: English answer accepted`);
+  }
+}
+const dailyVocab=b.final_time.find(x=>x.sourceSpanish==='todos los días');assert(grade(dailyVocab,'todos los dias'));assert(grade(dailyVocab,'cada dia'));
+const bathroom=b.final_reflexive.find(x=>x.sourceSpanish==='lavarse');assert(grade(bathroom,'lavarse'));assert(!grade(bathroom,'wash oneself'));assert(!grade(bathroom,'lavar'));
+const body=b.final_sol_vocab.find(x=>x.sourceSpanish==='el cuerpo');assert(grade({...body,allowArticleDrop:'spanish'},'cuerpo'));
+const rabbit=b.final_sol_vocab.find(x=>x.sourceSpanish==='un conejo/un conejito/una liebre');assert(grade(rabbit,'un conejito'));assert(grade(rabbit,'una liebre'));
+assert(b.final_sol_vocab.find(x=>x.sourceSpanish==='había').prompt.includes('imperfect'));assert(b.final_sol_vocab.find(x=>x.sourceSpanish==='hubo').prompt.includes('preterite'));
+assert(b.final_sol_vocab.filter(x=>x.id.startsWith('final-sol-context-')).every(x=>!x.prompt.includes('What does')));
+console.log('PASS: final vocabulary is prompted in English and graded in Spanish, with distinct contexts and alternatives');
+
+const basilica=b.final_guadalupe.find(x=>x.sourceSpanish==='basílica');assert(grade(basilica,'la basilica'));
+const throwWord=b.final_sol_vocab.find(x=>x.sourceSpanish==='tirar/lanzar/aventar');assert(grade(throwWord,'arrojar'));
+console.log('PASS: Spanish noun articles and equivalent class vocabulary');

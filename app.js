@@ -3618,6 +3618,55 @@ mean/nice
   FINAL_BANKS.final_words.push(...[
     ['Complete the question: ¿___ llegaste tarde? (why)','por qué'],['Complete the answer: Llegué tarde ___ perdí el autobús. (because)','porque'],['Complete: ¿___ vive Ana? (where)','dónde'],['Complete: ¿___ vas? (where to)','adónde'],['Complete: ¿___ eres? (where from)','de dónde']
   ].map(([prompt,answer],i)=>({id:`final-question-context-${i}`,prompt,answer,variants:[],direct:true})));
+  // Final vocabulary is recalled from English into Spanish.
+  const FINAL_SPANISH_ALTERNATIVES = {
+    'todos los días':['cada día'], 'cada día':['todos los días'],
+    'normalmente':['por lo general','de costumbre'], 'por lo general':['normalmente','de costumbre'], 'de costumbre':['normalmente','por lo general'],
+    'frecuentemente':['con frecuencia'], 'con frecuencia':['frecuentemente'],
+    'de vez en cuando':['a veces'], 'a veces':['de vez en cuando'],
+    'por fin':['finalmente'], 'finalmente':['por fin'], 'basílica':['la basílica','una basílica'], 'patrona':['la patrona','una patrona'], 'prueba':['la prueba','una prueba'], 'arrojar':['tirar','lanzar','aventar'], 'luego':['después'], 'después':['luego'], 'anoche':['ayer por la noche'], 'ayer por la noche':['anoche'], 'acostarse':['echarse'], 'echarse':['acostarse'],
+    'cuando era un niño':['cuando era una niña'],
+    've/vaya':['ve','vaya'], 'di/dile':['dile'], 'uno/un':['uno','un'],
+    'primero/primer':['primero','primer'], 'tercero/tercer':['tercero','tercer'],
+    'malo/mal':['malo','mal'], 'grande/gran':['grande','gran'],
+    'confundido/a':['confundido','confundida'], 'sorprendida/o':['sorprendida','sorprendido'],
+    'supo/saber':['supo'], 'sólo/solamente':['sólo','solamente'],
+    'cactos/nopales':['cactos','nopales','cacto','nopal'], 'por encima/sobre':['por encima','sobre'],
+    'un conejo/un conejito/una liebre':['un conejo','un conejito','una liebre'],
+    'tirar/lanzar/aventar':['tirar','lanzar','aventar','arrojar'], 'dar/dadas':['dar']
+  };
+  const translationBanks=['final_time','final_reflexive','final_words','final_guadalupe','final_meaning_words','final_sol_vocab'];
+  for (const key of translationBanks) for (const item of FINAL_BANKS[key]) {
+    if(item.direct) continue;
+    const spanish=item.prompt; const mapped=FINAL_SPANISH_ALTERNATIVES[spanish] || []; const alternatives=spanish.includes('/') ? (mapped.length?mapped:[spanish]) : [spanish,...mapped];
+    const cues={
+      'cuál':'which / what (selecting from options)', 'di/dile':'tell him or her! (tú command)', 'supo/saber':'he or she found out', 'dar/dadas':'to give (infinitive)',
+      'había':'there was / there were (ongoing background, imperfect)', 'hubo':'there was / there occurred (completed event, preterite)',
+      'quedar':'to remain (non-pronominal infinitive)', 'quedarse':'to stay or remain (pronominal infinitive)',
+      'sabía':'knew (ongoing knowledge, imperfect)', 'supe':'I found out (preterite)', 'tenía':'had (ongoing, imperfect)', 'tuve':'I got / had (completed, preterite)',
+      'podía':'could / was able to (ongoing ability)', 'pude':'I managed to / succeeded in', 'no pude':'I failed to / could not', 'quería':'wanted (ongoing desire)', 'quise':'I tried', 'no quise':'I refused'
+    };
+    const english=cues[spanish] || item.answer;
+    item.sourceSpanish=spanish; item.sourceEnglish=english; item.prompt=`Translate into Spanish: ${english}.`;
+    item.answer=alternatives[0]; item.variants=alternatives.slice(1); item.direct=true; item.translation=true;
+    item.allowArticleDrop=true;
+  }
+  const solSpanishContexts=[
+    ['The gods spoke among themselves. Complete: Hablaron ___.','entre sí'],
+    ['They began to make the clothes. Complete: ___ hacer la ropa.','se pusieron a'],
+    ['He withdrew from the fire. Complete: Él ___ del fuego.','se retiró'],
+    ['It was his turn. Complete: ___ a Tecuciztécatl.','le tocó'],
+    ['He grabbed a rabbit. Complete: Él ___ un conejo.','agarró'],
+    ['He threw the rabbit. Complete: Él ___ el conejo.','arrojó'],
+    ['What remained of my life. Complete: Lo que ___ de mi vida.','quedaba'],
+    ['The congratulations given to Nanoatzin. Complete: Las felicitaciones ___ a Nanoatzin.','dadas']
+  ];
+  for(let i=0;i<solSpanishContexts.length;i++) {
+    const item=FINAL_BANKS.final_sol_vocab.find(x=>x.id===`final-sol-context-${i}`);
+    [item.prompt,item.answer]=solSpanishContexts[i]; item.variants=[]; delete item.choices;
+    item.accentSensitive=[2,3,4,5].includes(i);
+  }
+  FINAL_BANKS.final_guadalupe.push({id:'final-guadalupe-command-di',prompt:'Translate into Spanish: say! (tú command).',answer:'di',variants:[],direct:true,translation:true},{id:'final-guadalupe-saber',prompt:'Translate into Spanish: to know (infinitive).',answer:'saber',variants:[],direct:true,translation:true});
   // These are adjustable study proportions, not counts supplied by the teacher.
   const FINAL_MIX_TOPICS = [
     {key:'time',weight:10,banks:['final_time']},
@@ -3699,7 +3748,7 @@ mean/nice
     else if(regular) comparable=source.filter(x=>x.id.startsWith(`final-grammar-summer-${regular[1]}-${regular[2]}-`));
     else if(item.id.startsWith('final-time-reverse-')) comparable=source.filter(x=>x.id.startsWith('final-time-reverse-'));
     const exclusions=new Set(answers.map(finalNormalize));
-    const possible=pool=>[...new Set(pool.filter(other=>other.id!==item.id && !!other.direct===!!item.direct && !other.answer.split(';').some(part=>exclusions.has(finalNormalize(part)))).map(other=>other.answer))];
+    const possible=pool=>[...new Set(pool.filter(other=>other.id!==item.id && !!other.direct===!!item.direct && (!item.translation || !!other.translation) && !other.answer.split(';').some(part=>exclusions.has(finalNormalize(part)))).map(other=>other.answer))];
     const distractors=shuffle(possible(comparable)).slice(0,activity?.[1]==='picture'?1:3);
     if(activity?.[1]==='picture') {
       const sameTense=source.filter(other=>{const match=other.id.match(/^final-picture-(\d+)-(\d+)$/);return match && match[1]!==activity[3] && match[2]===activity[4];});
@@ -3714,7 +3763,7 @@ mean/nice
     if(item.id.startsWith('final-grammar-summer-choice-') || ['final-grammar-concept-0','final-grammar-concept-1','final-grammar-concept-5','final-grammar-concept-6'].includes(item.id)) options=['preterite','imperfect'];
     options=shuffle(options);
     const picture=item.visual ? `<div class="final-activity-picture" role="img" aria-label="Picture: ${escapeHtml(item.visual.description)}" style="background-position:${(item.visual.frame%3)*50}% ${Math.floor(item.visual.frame/3)*50}%"></div>` : '';
-    return {module:key,id:item.id,finalCoverageKey:scope,finalTopic:item.finalTopic||null,mode:'text',prompt:item.direct?`${escapeHtml(item.prompt)}${picture}`:`What does <strong>${escapeHtml(item.prompt)}</strong> mean?`,expectedDisplay:item.answer,acceptable:buildAcceptableAnswerSet(answers),finalAnswers:answers,subjects:item.subjects||[],allowArticleDrop:!item.direct?'english':item.id.startsWith('final-time-reverse-')?'spanish':null,accentSensitive:item.accentSensitive,options,correctIndex:options.indexOf(item.answer),explanation:item.explanation||''};
+    return {module:key,id:item.id,finalCoverageKey:scope,finalTopic:item.finalTopic||null,mode:'text',prompt:item.direct?`${escapeHtml(item.prompt)}${picture}`:`What does <strong>${escapeHtml(item.prompt)}</strong> mean?`,expectedDisplay:item.answer,acceptable:buildAcceptableAnswerSet(answers),finalAnswers:answers,subjects:item.subjects||[],allowArticleDrop:item.allowArticleDrop || item.id.startsWith('final-time-reverse-')?'spanish':null,accentSensitive:item.accentSensitive,options,correctIndex:options.indexOf(item.answer),explanation:item.explanation||''};
   }
 
   const modules = {
@@ -7306,7 +7355,7 @@ mean/nice
             const exact=value=>String(value||'').toLocaleLowerCase().normalize('NFC').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();
             const expected=exact(answer).split(' '), entered=exact(user).split(' ');
             if (subject) entered.shift();
-            const verbIndex=expected[0]==='se'?1:0;
+            const verbIndex=['me','te','se','le','nos'].includes(expected[0])?1:0;
             return entered[verbIndex]===expected[verbIndex];
           });
         } else if (q.requireAccentExact) {
