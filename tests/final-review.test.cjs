@@ -19,10 +19,21 @@ function grade(item,input){ return gradeFeedback(item,input).includes('✅'); }
 const dressed=b.final_special_verbs.find(x=>x.id==='final-special-vestirse-0-present progressive');
 assert(grade(dressed,'me estoy vistiendo')); assert(grade(dressed,'estoy vistiendome')); assert(!grade(dressed,'estoy vistiendo')); assert(!grade(dressed,'te estoy vistiendo')); assert(grade(dressed,'yo me estoy vistiendo')); assert(!grade(dressed,'ella me estoy vistiendo'));
 const daily=b.final_time.find(x=>x.prompt==='Translate into Spanish: every day.'); assert(grade(daily,'todos los dias')); assert(grade(daily,'cada dia')); assert(!grade(daily,'cada mes'));
+const fifteen=b.final_time.find(x=>x.id==='final-time-reverse-12');
+assert(grade(fifteen,'cuando tenia quince anos'));
+assert(gradeFeedback(fifteen,'cuando tenia quince anos').includes('cuando tenía quince años'));
+assert(!grade(fifteen,'cuando tenia catorce anos'));
+const wash=b.final_reflexive.find(x=>x.sourceSpanish==='bañarse'); assert(grade(wash,'banarse'));
+const child=b.final_time.find(x=>x.sourceSpanish==='cuando era un niño'); assert(grade(child,'cuando era una nina'));
+assert(gradeFeedback(child,'cuando era una nina').includes('cuando era una niña'));
+const bathConjugation={id:'test-bano',answer:'se bañó',variants:[],subjects:[],accentSensitive:true};
+assert(grade(bathConjugation,'se bañó')); assert(grade(bathConjugation,'se banó')); assert(!grade(bathConjugation,'se bano'));
+const plainN={id:'test-n',answer:'ano',variants:[],subjects:[]}; assert(!grade(plainN,'año'));
+for(const item of b.final_mixed.filter(x=>x.id===fifteen.id || x.id===wash.id)) assert(grade(item,item.answer.replaceAll('ñ','n')));
 const month=b.final_time.find(x=>x.answer==='el mes pasado' && x.direct); assert(grade(month,'el mes pasado'));
 const hablar=b.final_grammar.find(x=>x.answer==='habló'); assert(hablar.accentSensitive); assert(grade(hablar,'habló')); assert(!grade(hablar,'hablo'));
 const bath=b.final_reflexive.find(x=>x.prompt==='bañarse'); assert.equal(window.__test.finalNormalize('bañarse'),'bañarse'); assert.notEqual(window.__test.finalNormalize('banarse'),'bañarse');
-console.log('PASS: answer grading accepts alternatives and rejects omitted/wrong pronouns, wrong tense and changed ñ');
+console.log('PASS: answer grading accepts alternatives and rejects omitted/wrong pronouns and wrong tense');
 
 const monthOptional={...month,allowArticleDrop:'spanish'}; assert(grade(monthOptional,'mes pasado'));
 const veces=b.final_time.find(x=>x.answer==='a veces' && x.direct); assert(!grade({...veces,allowArticleDrop:'spanish'},'veces'));
@@ -92,6 +103,15 @@ for(const [key,items] of Object.entries(b)){
   hidden[item.id]=true; audited++;
  }
 }
+let enyeAudited=0;
+for (const [key,items] of Object.entries(b)) for (const item of items) {
+ if (!item.answer.includes('ñ')) continue;
+ const typed=item.answer.replaceAll('ñ','n');
+ assert(grade(item,typed),`${key}/${item.id}: missing ñ rejected`);
+ assert(gradeFeedback(item,typed).includes('uses ñ'),`${key}/${item.id}: missing spelling note`);
+ enyeAudited++;
+}
+assert(enyeAudited>0); console.log(`PASS: missing ñ accepted with a spelling note in ${enyeAudited} final questions`);
 console.log(`PASS: ${audited} individual questions across five option draws each`);
 
 const serialized=window.__test.serializeFinalStudy(cycleApp.activeSession.finalStudy); const restored=window.__test.restoreFinalStudy(serialized);

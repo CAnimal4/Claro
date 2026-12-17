@@ -3744,9 +3744,13 @@ mean/nice
     // Accept common spelling slips in frecuencia without changing grammar or meaning.
     return String(value||'').toLocaleLowerCase().normalize('NFD').replace(/\u0301/g,'').normalize('NFC').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\bfrequencia\b/g,'frecuencia').replace(/\bfrequentemente\b/g,'frecuentemente').replace(/\s+/g,' ').trim();
   }
-  function finalAlternativesNote(question, response) {
+  // Allow a missing tilde on ñ only in the direction of the expected answer.
+  function finalKeyboardMatch(entered, expected) {
+    return entered.length===expected.length && [...expected].every((letter,i)=>letter===entered[i] || (letter==='ñ' && entered[i]==='n'));
+  }
+  function finalAlternativesNote(question, response, matchedAnswer) {
     if (!Array.isArray(question.finalAnswers)) return '';
-    const entered=finalNormalize(response), seen=new Set([entered]);
+    const entered=finalNormalize(response), seen=new Set([entered, finalNormalize(matchedAnswer)]);
     const alternatives=question.finalAnswers.filter(answer=>{
       const normalized=finalNormalize(answer);
       if (!normalized || seen.has(normalized)) return false;
@@ -7372,20 +7376,24 @@ mean/nice
           return;
         }
 
+        let matchedFinalAnswer='';
         if (q.finalAnswers) {
           const response=finalNormalize(user);
           correct=q.finalAnswers.some(answer=>{
             const a=finalNormalize(answer);
             const article=q.allowArticleDrop==='english'?/^(the|a|an|to) /:q.allowArticleDrop==='spanish'?/^(el|la|los|las|un|una|unos|unas) /:null;
-            const subject=q.subjects.find(name=>response===`${finalNormalize(name)} ${a}`);
-            const matches=response===a || !!subject || !!article && response===a.replace(article, "");
-            if (!matches || !q.accentSensitive) return matches;
+            const subject=q.subjects.find(name=>finalKeyboardMatch(response,`${finalNormalize(name)} ${a}`));
+            const matches=finalKeyboardMatch(response,a) || !!subject || !!article && finalKeyboardMatch(response,a.replace(article, ""));
+            if (!matches) return false;
+            if (!q.accentSensitive) { matchedFinalAnswer=answer; return true; }
             // Require only the accent on the tested conjugation; other accents may be omitted.
             const exact=value=>String(value||'').toLocaleLowerCase().normalize('NFC').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();
             const expected=exact(answer).split(' '), entered=exact(user).split(' ');
             if (subject) entered.shift();
             const verbIndex=['me','te','se','le','nos'].includes(expected[0])?1:0;
-            return entered[verbIndex]===expected[verbIndex];
+            const verbMatches=finalKeyboardMatch(entered[verbIndex] || '',expected[verbIndex] || '');
+            if (verbMatches) matchedFinalAnswer=answer;
+            return verbMatches;
           });
         } else if (q.requireAccentExact) {
           const exact = (value) => cleanText(value).toLocaleLowerCase().normalize('NFC').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
@@ -7415,9 +7423,10 @@ mean/nice
         this.bumpStats(q.id, correct);
 
         if (correct) {
-          const accentNote = this.accentNoteIfNeeded(user, q.expectedDisplay);
+          const missingEnye = matchedFinalAnswer && (finalNormalize(matchedFinalAnswer).match(/ñ/g)||[]).length > (finalNormalize(user).match(/ñ/g)||[]).length;
+          const accentNote = missingEnye ? `Spelling: <em>${escapeHtml(matchedFinalAnswer)}</em> uses ñ.` : this.accentNoteIfNeeded(user, matchedFinalAnswer || q.expectedDisplay);
           const targetNote = targetMissed ? '<br><small>This was valid. This exercise was practicing a different answer.</small>' : '';
-          this.setFeedback(`✅ Correct: <strong>${escapeHtml(user.trim())}</strong>${targetNote}${accentNote ? `<br><small>${accentNote}</small>` : ''}${finalAlternativesNote(q,user)}<br><small>${q.explanation || ''}</small>`, 'good');
+          this.setFeedback(`✅ Correct: <strong>${escapeHtml(user.trim())}</strong>${targetNote}${accentNote ? `<br><small>${accentNote}</small>` : ''}${finalAlternativesNote(q,user,matchedFinalAnswer)}<br><small>${q.explanation || ''}</small>`, 'good');
         } else {
           this.setFeedback(`❌ Not quite. Correct answer: <strong>${escapeHtml(q.expectedDisplay)}</strong><br><small>${q.explanation || ''}</small><br><small>Try again. Get it right to continue.</small>`, 'bad');
         }
