@@ -18,6 +18,11 @@ function gradeFeedback(item,input){
 function grade(item,input){ return gradeFeedback(item,input).includes('✅'); }
 const dressed=b.final_special_verbs.find(x=>x.id==='final-special-vestirse-0-present progressive');
 assert(grade(dressed,'me estoy vistiendo')); assert(grade(dressed,'estoy vistiendome')); assert(!grade(dressed,'estoy vistiendo')); assert(!grade(dressed,'te estoy vistiendo')); assert(grade(dressed,'yo me estoy vistiendo')); assert(!grade(dressed,'ella me estoy vistiendo'));
+// Special-meaning prompts cue the semantic contrast without naming the tense.
+const specialMeanings=b.final_meaning_words;
+assert.equal(specialMeanings.length,10);
+for(const item of specialMeanings) assert(!/\b(imperfect|preterite)\b/i.test(item.sourceEnglish),`${item.id}: tense label gives away the choice`);
+for(const [word,meaning] of [['sabía','ongoing knowledge'],['supe','when the answer became known'],['tenía','ongoing possession or state'],['tuve','completed event'],['podía','ongoing ability'],['pude','one attempt'],['quería','ongoing desire'],['quise','one attempt'],['no quise','a decision']]) assert(specialMeanings.find(x=>x.sourceSpanish===word)?.sourceEnglish.includes(meaning),word);
 const daily=b.final_time.find(x=>x.prompt==='Translate into Spanish: every day.'); assert(grade(daily,'todos los dias')); assert(grade(daily,'cada dia')); assert(!grade(daily,'cada mes'));
 const fifteen=b.final_time.find(x=>x.id==='final-time-reverse-12');
 assert(grade(fifteen,'cuando tenia quince anos'));

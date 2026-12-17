@@ -3505,7 +3505,7 @@ mean/nice
   for (const item of FINAL_BANKS.final_guadalupe) item.explanation = GUADALUPE_VOCAB_POOL.find(existing=>existing.sp===item.prompt)?.explanation || '';
   FINAL_BANKS.final_irregular = [...Object.entries(TEST_FOR_REVIEW_GROUP1_FORMS),...Object.entries(GROUP2_FORMS)].flatMap(([verb,forms])=>[0,1,2,3,5].map(i=>({id:`final-irregular-${verb}-${i}`,prompt:`Conjugate ${verb} for ${GROUP2_PERSONS[i]} in the preterite.`,answer:forms[i],variants:[],direct:true,subjects:GROUP2_PERSONS[i].split('/').concat(i===2?['usted']:i===5?['ustedes']:[])})));
   FINAL_BANKS.final_meanings = TEST_FOR_REVIEW_USAGE_ITEMS.filter(x=>['saber','poder','tener','querer'].includes(x.verb)).map(x=>({id:`final-${x.id}`,prompt:x.id==='tfr-use-saber-pret'?'Anoche, yo ___ la respuesta por primera vez (saber).':x.prompt,answer:x.answer,variants:[],direct:true,explanation:x.why}));
-  finalCards('final_meaning_words', [['sabía','knew'],['supe','found out'],['tenía','had'],['tuve','got; had'],['podía','could; was able to'],['pude','managed to; succeeded in'],['no pude','failed to; could not'],['quería','wanted'],['quise','tried'],['no quise','refused']]);
+  finalCards('final_meaning_words', [['sabía','knew (ongoing knowledge)'],['supe','found out (when the answer became known)'],['tenía','had (ongoing possession or state)'],['tuve','got; had (as a completed event)'],['podía','could; was able to (ongoing ability)'],['pude','managed to; succeeded in (one attempt)'],['no pude','failed to; could not (one attempt)'],['quería','wanted (ongoing desire)'],['quise','tried; wanted (one attempt)'],['no quise','refused; did not want to (a decision)']]);
   const finalPronouns=['me','te','se','nos','se'];
   const finalSubjects=['yo','tú','él/ella/usted','nosotros','ellos/ellas/ustedes'];
   const finalVerbForms={vestirse:{present:['visto','vistes','viste','vestimos','visten'],preterite:['vestí','vestiste','vistió','vestimos','vistieron'],imperfect:['vestía','vestías','vestía','vestíamos','vestían'],gerund:'vistiendo'},dormirse:{present:['duermo','duermes','duerme','dormimos','duermen'],preterite:['dormí','dormiste','durmió','dormimos','durmieron'],imperfect:['dormía','dormías','dormía','dormíamos','dormían'],gerund:'durmiendo'}};
@@ -3660,8 +3660,8 @@ mean/nice
       'cuál':'which / what (selecting from options)', 'di/dile':'tell him or her! (tú command)', 'supo/saber':'he or she found out', 'dar/dadas':'to give (infinitive)',
       'había':'there was / there were (ongoing background, imperfect)', 'hubo':'there was / there occurred (completed event, preterite)',
       'quedar':'to remain (non-pronominal infinitive)', 'quedarse':'to stay or remain (pronominal infinitive)',
-      'sabía':'knew (ongoing knowledge, imperfect)', 'supe':'I found out (preterite)', 'tenía':'had (ongoing, imperfect)', 'tuve':'I got / had (completed, preterite)',
-      'podía':'could / was able to (ongoing ability)', 'pude':'I managed to / succeeded in', 'no pude':'I failed to / could not', 'quería':'wanted (ongoing desire)', 'quise':'I tried', 'no quise':'I refused'
+      'sabía':'knew (ongoing knowledge)', 'supe':'found out (when the answer became known)', 'tenía':'had (ongoing possession or state)', 'tuve':'got; had (as a completed event)',
+      'podía':'could; was able to (ongoing ability)', 'pude':'managed to; succeeded in (one attempt)', 'no pude':'failed to; could not (one attempt)', 'quería':'wanted (ongoing desire)', 'quise':'tried; wanted (one attempt)', 'no quise':'refused; did not want to (a decision)'
     };
     const english=cues[spanish] || item.answer;
     item.sourceSpanish=spanish; item.sourceEnglish=english; item.prompt=`Translate into Spanish: ${english}.`;
