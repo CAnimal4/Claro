@@ -11,7 +11,7 @@ const t=b.final_special_verbs.find(x=>x.id==='final-special-dormirse-2-preterite
 console.log('PASS: coverage, unique IDs, question generation, options, progressive variants and irregular forms');
 const App=window.__test.App;
 function gradeFeedback(item,input){
- let feedback=''; const q={module:'final_test',id:item.id,mode:'text',expectedDisplay:item.answer,acceptable:new Set(),finalAnswers:[item.answer,...item.variants],subjects:item.subjects||[],allowArticleDrop:item.allowArticleDrop,accentSensitive:item.accentSensitive};
+ let feedback=''; const q={module:item.module||'final_test',id:item.id,mode:'text',expectedDisplay:item.answer||item.expectedDisplay,acceptable:item.acceptable||new Set(item.answer?[item.answer]:[]),finalAnswers:item.variants?[item.answer,...item.variants]:null,subjects:item.subjects||[],allowArticleDrop:item.allowArticleDrop,accentSensitive:item.accentSensitive};
  const ctx={currentQuestion:q,$:{answerInput:{value:input},nextQBtn:{disabled:true}},answered:false,setFeedback(t){feedback=t},bumpStats(){},adjustItemScore(){},recordSessionAnswer(){},saveSoon(){},accentNoteIfNeeded(){return ''},recordAnswerVariant(){},updateReviewButton(){},updatePerfectMastery(){},nextQuestion(){}};
  App.submitAnswer.call(ctx); return feedback;
 }
@@ -23,6 +23,13 @@ const specialMeanings=b.final_meaning_words;
 assert.equal(specialMeanings.length,10);
 for(const item of specialMeanings) assert(!/\b(imperfect|preterite)\b/i.test(item.sourceEnglish),`${item.id}: tense label gives away the choice`);
 for(const [word,meaning] of [['sabía','ongoing knowledge'],['supe','when the answer became known'],['tenía','ongoing possession or state'],['tuve','completed event'],['podía','ongoing ability'],['pude','one attempt'],['quería','ongoing desire'],['quise','one attempt'],['no quise','a decision']]) assert(specialMeanings.find(x=>x.sourceSpanish===word)?.sourceEnglish.includes(meaning),word);
+// Legacy adapted Final questions (including El Sol vocabulary) use the shared typed grader.
+const embarrassed={id:'final-sol-source-shame',module:'final_sol_vocab',mode:'text',expectedDisplay:'tener vergüenza',acceptable:new Set(['tener vergüenza']),subjects:[]};
+assert(grade(embarrassed,'tener verguenza'));
+const accentGeneral={id:'final-special-accent',module:'final_meanings',mode:'text',expectedDisplay:'se avergonzó',acceptable:new Set(['se avergonzó']),subjects:[]};
+assert(grade(accentGeneral,'se avergonzo'));
+const enyeProtected={...embarrassed,expectedDisplay:'año',acceptable:new Set(['año'])}; assert(grade(enyeProtected,'ano'));
+const actualShame=b.final_sol_vocab.find(x=>x.sourceSpanish==='tener vergüenza'); assert(actualShame && grade(actualShame,'tener verguenza'));
 const daily=b.final_time.find(x=>x.prompt==='Translate into Spanish: every day.'); assert(grade(daily,'todos los dias')); assert(grade(daily,'cada dia')); assert(!grade(daily,'cada mes'));
 const fifteen=b.final_time.find(x=>x.id==='final-time-reverse-12');
 assert(grade(fifteen,'cuando tenia quince anos'));

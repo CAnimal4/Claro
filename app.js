@@ -3776,7 +3776,7 @@ mean/nice
   }
   function finalNormalize(value) {
     // Accept common spelling slips in frecuencia without changing grammar or meaning.
-    return String(value||'').toLocaleLowerCase().normalize('NFD').replace(/\u0301/g,'').normalize('NFC').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\bfrequencia\b/g,'frecuencia').replace(/\bfrequentemente\b/g,'frecuentemente').replace(/\s+/g,' ').trim();
+    return String(value||'').toLocaleLowerCase().normalize('NFD').replace(/[\u0300\u0301\u0308]/g,'').normalize('NFC').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\bfrequencia\b/g,'frecuencia').replace(/\bfrequentemente\b/g,'frecuentemente').replace(/\s+/g,' ').trim();
   }
   // Allow a missing tilde on ñ only in the direction of the expected answer.
   function finalKeyboardMatch(entered, expected) {
@@ -7422,7 +7422,7 @@ mean/nice
             if (matches) matchedFinalAnswer=answer;
             return matches;
           });
-        } else if (q.requireAccentExact) {
+        } else if (q.requireAccentExact && !q.module?.startsWith('final_')) {
           const exact = (value) => cleanText(value).toLocaleLowerCase().normalize('NFC').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
           correct = exact(user) === exact(q.expectedDisplay);
         } else if (q.expectedDisplay && /\b[^\s/]+[oa]\/([oa])\b/i.test(q.expectedDisplay)) {
@@ -7432,9 +7432,15 @@ mean/nice
           correct = !!parsed && q.acceptableTime.has(parsed);
         } else {
           const acceptedAnswers = [...(q.acceptable || [])];
-          correct = acceptedAnswers.some(answer => normalizeLoose(answer) === userNorm)
-            || lenientSpellingMatch(user, acceptedAnswers)
-            || (q.module === 'el_sol_y_la_luna_quiz' && q.id?.startsWith('sol-luna-vocab-') && lenientSolLunaVocabMatch(user, acceptedAnswers));
+          const isFinal = q.module?.startsWith('final_');
+          if (isFinal) {
+            const finalTypedNormalize=value=>String(value||'').toLocaleLowerCase().normalize('NFD').replace(/[\u0300\u0301\u0308]/g,'').normalize('NFC').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();
+            correct = [q.expectedDisplay,...acceptedAnswers].filter(Boolean).some(answer => finalKeyboardMatch(finalTypedNormalize(user),finalTypedNormalize(answer)));
+          } else {
+            correct = acceptedAnswers.some(answer => normalizeLoose(answer) === userNorm)
+              || lenientSpellingMatch(user, acceptedAnswers)
+              || (q.module === 'el_sol_y_la_luna_quiz' && q.id?.startsWith('sol-luna-vocab-') && lenientSolLunaVocabMatch(user, acceptedAnswers));
+          }
         }
         const perfectNorm = value => cleanText(value).toLocaleLowerCase().normalize('NFC').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
         const source = q.__claroBase || q;
